@@ -1439,9 +1439,12 @@ tools); the physics and the code were not changed.
 - `warming` never cleared on a cable at rest (it compared the gain with the loss the air had already taken). It now
   holds only while the cable's heat rose by more than `WARMING` over the whole tick (`heatBeforeCooling`):
   `elec-cable-loop` after 20 s rises by 2.7e-7 a tick and `electricityRunning()` is false; the lamp scene's cable
-  rises by 7e-3 a tick at 0.5 s, 5e-4 at 5 s and 2e-7 at 15 s. (The lamp scene still answers true at rest, from its
-  thin fixed return wire: a body's `warming` in `heat()` has the same flaw, older than this stage, and is left alone
-  here, since changing it may change when the level AI calls a level settled.)
+  rises by 7e-3 a tick at 0.5 s, 5e-4 at 5 s and 2e-7 at 15 s. A thin body's `warming` in `heat()` had the same flaw,
+  older than this stage (the lamp scene's thin fixed return wire kept `electricityRunning()` true at rest for ever):
+  it now compares the body's heat just after the current warmed it with the same a tick before (`wasHeat`), and falls
+  back on the tick's gain only for a piece the current didn't warm the tick before. Every `eleclab` scene now answers
+  false by 15 s (sampled at 1, 5, 15 and 30 s; the piles left out), where before `elec-long-thin` still answered true
+  at 20 s and `elec-cable-lamp` at 50 s.
 - Smaller: Rewind keeps the cables' currents (the snapshot carries them), so a live cable keeps its dashes while
   scrubbing; `elec-cable-fuse`'s wheels moved in (770 and 830) so its cables run round their outsides (the entry
   retaken on its own); `endOf` reads the battery's cosine and sine from Box2D (`_b2.c`, `.s`) instead of

@@ -495,6 +495,11 @@ let carrying = new Set(); // bodies with amps last tick
 const blowing = new Set(); // thin pieces hot enough to melt through this tick (reactionsRunning: a short heating)
 let warming = false; // a thin piece that can melt through still warming up this tick (reactionsRunning too: the level
 // AI's run waits for it, so a wire heating up on a level isn't taken for one at rest)
+// Each thin piece's heat just after the current warmed it, last tick (was) and this one (next): the rise over a whole
+// tick, whatever the air and its neighbours took in between, says whether it is still warming. (The level AI's only;
+// nothing that moves or melts reads it.)
+let wasHeat = new Map();
+let nextHeat = new Map();
 export const electricStats = { ticks: 0, solved: 0, visits: 0, live: 0, nodes: 0, branches: 0, changed: 0, unfinished: 0, residual: 0 };
 
 function clearCarrying() {
@@ -684,6 +689,7 @@ export function stepElectricity(all) {
         genAmps.clear();
         blowing.clear();
         warming = false;
+        wasHeat.clear();
         held.length = 0;
         arcs.length = 0;
         return;
@@ -700,6 +706,7 @@ export function stepElectricity(all) {
         if (carrying.size > 0) clearCarrying();
         blowing.clear();
         warming = false;
+        wasHeat.clear();
         return;
     }
     electricStats.ticks++;
@@ -839,7 +846,11 @@ export function stepElectricity(all) {
     carrying = now;
     blowing.clear();
     warming = false;
+    nextHeat.clear();
     for (let i = 0; i < nodes; i++) if (nodeHeat[i] > 0 && nodeEnd[i] === 0) heat(nodeBody[i], nodeHeat[i]);
+    const swap = wasHeat;
+    wasHeat = nextHeat;
+    nextHeat = swap;
     if (cables.size > 0) heatCables();
 }
 
@@ -932,7 +943,14 @@ function heat(b, power) {
     if (!(d > 0)) return;
     m.heat = Math.min(1.5, (m.heat || 0) + d);
     const thin = thicknessOf(b) <= THIN;
-    if (thin && d > WARMING && kindOf(m.material).blowsAt > 0) warming = true;
+    if (thin && kindOf(m.material).blowsAt > 0) {
+        // Still warming: its heat rose by more than WARMING since the current warmed it last tick (the air and its
+        // neighbours' share counted). At rest it gains each tick what they take, and is not warming. A piece the
+        // current didn't warm last tick is warming while this tick's gain is over WARMING.
+        const was = wasHeat.get(b);
+        if (was === undefined ? d > WARMING : m.heat - was > WARMING) warming = true;
+        nextHeat.set(b, m.heat);
+    }
     if (gridOf(b)) syncGrid(b);
     else m.hottest = Math.max(m.heat, m.hottest || 0);
     const blowsAt = kindOf(m.material).blowsAt;
@@ -1132,6 +1150,7 @@ export function restoreElectricSnapshot(snap) {
     }
     carrying = new Set();
     cables.clear();
+    wasHeat.clear();
     signatures.clear();
     fixedStale = true;
     held = snap && snap.held ? snap.held.map(h => h.slice()) : [];
@@ -1164,6 +1183,7 @@ export function resetElectricity() {
     cables.clear();
     blowing.clear();
     warming = false;
+    wasHeat.clear();
     signatures.clear();
     fixedStale = true;
     held = [];

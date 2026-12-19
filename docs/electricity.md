@@ -669,7 +669,10 @@ and none is solved with no pieces.
 
 The level AI's solution player and recorder know the Battery, Lamp and Zap (a click each). Its runs wait while a
 thin piece is still warming towards melting through (`electricityRunning`), so a wire heating up isn't taken for
-a level at rest.
+a level at rest. Warming means its heat rose by more than `WARMING` (2e-4) since the current warmed it the tick before,
+whatever the air and its neighbours took in between: a wire that has settled, gaining each tick what it loses, is at
+rest. (Until 2026-12-19 the test was the tick's gain alone, which a settled wire never lost, so a level with a live
+thin wire never came to rest.)
 
 ### The metal cable (pulleys' stage 6, 2026-12-19)
 
