@@ -338,7 +338,13 @@ function push(w, b, nx, ny, f) {
     const py = nx;
     let lo = Infinity;
     let hi = -Infinity;
-    const parts = b.parts.length > 1 ? b.parts.slice(1) : [b];
+    // (A particle drop has no outline: it is a circle, as wide as it is round, about its middle)
+    const parts = b.isParticle ? [] : b.parts.length > 1 ? b.parts.slice(1) : [b];
+    if (b.isParticle) {
+        const mid = b.position.x * px + b.position.y * py;
+        lo = mid - b.circleRadius;
+        hi = mid + b.circleRadius;
+    }
     for (const part of parts) {
         for (const v of part.vertices) {
             const s = v.x * px + v.y * py;
