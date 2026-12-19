@@ -9,6 +9,7 @@
 import { ctx } from '../core/canvas.js';
 import { engine } from '../core/engine.js';
 import { lowGraphics } from '../core/settings.js';
+import { state } from '../core/state.js';
 import { FULL_AMPS, cableAmps } from '../physics/electricity.js';
 import { pulleyPath, pulleysInWorld, snappedRopes, wheelTurn } from '../physics/pulley-joints.js';
 import { ropePath } from '../physics/pulleys.js';
@@ -125,6 +126,9 @@ export function drawPulleyRope(c, meta) {
     const slack = c.length - path.length;
     const sag = slack > 0.5 ? sagOf(path, slack) : null;
     ctx.save();
+    // (taken hold of by the Pulley tool: faint, where it was, under the rope in the hand)
+    const held = state.pulleyDrag;
+    if (held && held.edit === c && held.moved) ctx.globalAlpha = 0.28;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     tracePath(path, sag);
@@ -454,21 +458,80 @@ export function drawSnappedRopes() {
     snappedRopes.length = keep;
 }
 
-// The Pulley tool's rope while it is dragged (tools/pulley.js pulleyPreview): taut over the wheels crossed so far,
-// or, before it crosses one, a dashed line from where it was pressed. Faint, as the other tools' ghosts are.
-export function drawRopePreview(preview) {
+// ---- The Pulley tool's guides ------------------------------------------------------------------------------------
+// What the tool would do, drawn over the world (tools/pulley.js works it out; drawing only, in the world's units
+// but sized in screen pixels where a thing is a mark and not a part of the world).
+
+const GUIDE = '125,211,252'; // (the guides' own colour: none of the ropes')
+
+const cordOf = kind => kind.color || (kind.breakLoad ? BREAKABLE_ROPE : kind.ropeKind === WOOD ? WOOD_ROPE : kind.ropeKind === METAL ? METAL_ROPE : ROPE);
+
+function guideRing(x, y, r, alpha, width, dash) {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.setLineDash(dash || []);
+    ctx.strokeStyle = `rgba(${GUIDE},${alpha.toFixed(3)})`;
+    ctx.lineWidth = width;
+    ctx.stroke();
+    ctx.setLineDash([]);
+}
+
+// A tie: a knot in the cord's colour on a body, a grey peg in the world; ringed (the rope in the hand's: dashed
+// round a peg), and with a cross through it where it has gone to the body's middle
+function guideTie(t, cord, k, ringed = true) {
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, t.body ? 3.2 : 3.6, 0, TAU);
+    ctx.fillStyle = t.body ? cord : '#64748b';
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = ROPE_EDGE;
+    ctx.stroke();
+    if (ringed) guideRing(t.x, t.y, 7 * k, 0.8, 1.4 * k, t.body ? null : [3 * k, 3 * k]);
+    if (t.snapped) {
+        ctx.beginPath();
+        for (const [ux, uy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            ctx.moveTo(t.x + ux * 9 * k, t.y + uy * 9 * k);
+            ctx.lineTo(t.x + ux * 14 * k, t.y + uy * 14 * k);
+        }
+        ctx.strokeStyle = `rgba(${GUIDE},0.9)`;
+        ctx.lineWidth = 1.4 * k;
+        ctx.stroke();
+    }
+}
+
+function guideLabel(text, x, y, k) {
+    ctx.font = `600 ${12 * k}px "JetBrains Mono", monospace`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 4 * k;
+    ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+    ctx.strokeText(text, x + 16 * k, y - 16 * k);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillText(text, x + 16 * k, y - 16 * k);
+}
+
+// The Pulley tool's rope while it is dragged (tools/pulley.js pulleyPreview): the rope letting go would make, taut
+// over its wheels in its own colour, or, over no wheel yet, a dashed line from where it is tied, with what to do.
+// Its wheels are ringed, with an arrow the way the rope runs round each; the wheels it could still go round are
+// ringed faintly; each end shows what it ties to. k: world px a screen pixel.
+export function drawRopePreview(preview, k) {
     if (!preview) return;
+    const cord = cordOf(preview.kind);
+    const beat = 0.5 + 0.5 * Math.sin(performance.now() / 260);
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    for (const w of preview.loose) guideRing(w.x, w.y, w.r + 4, 0.22 + 0.2 * beat, 1.4, [4, 5]);
     if (preview.path) {
         tracePath(preview.path, null);
-        ctx.globalAlpha = 0.75;
+        ctx.strokeStyle = `rgba(${GUIDE},0.22)`;
+        ctx.lineWidth = 9;
+        ctx.stroke();
         ctx.strokeStyle = ROPE_EDGE;
         ctx.lineWidth = 4;
         ctx.stroke();
-        ctx.strokeStyle = ROPE;
-        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = cord;
+        ctx.lineWidth = preview.kind.ropeKind === METAL ? 1.6 : 2.2;
         ctx.stroke();
     } else {
         ctx.beginPath();
@@ -480,10 +543,55 @@ export function drawRopePreview(preview) {
         ctx.stroke();
         ctx.setLineDash([]);
     }
-    ctx.beginPath();
-    ctx.arc(preview.from.x, preview.from.y, preview.from.body ? 3 : 3.5, 0, TAU);
-    ctx.fillStyle = preview.from.body ? ROPE : '#64748b';
-    ctx.fill();
+    for (const w of preview.wheels) guideRing(w.x, w.y, w.r + 3.5, 0.95, 2);
+    if (preview.path) {
+        // The way the rope runs round each wheel it touches: an arrow curved round it, outside its ring, over the
+        // rope's turn (and no shorter than a readable arrow)
+        ctx.beginPath();
+        for (const w of preview.path.wheels) {
+            const R = w.r + 9;
+            const span = Math.max(w.wrap, 1.1);
+            const tip = w.from + (w.side * (w.wrap + span)) / 2;
+            const tail = tip - w.side * span;
+            ctx.moveTo(w.x + Math.cos(tail) * R, w.y + Math.sin(tail) * R);
+            ctx.arc(w.x, w.y, R, tail, tip, w.side < 0);
+            const nx = Math.cos(tip), ny = Math.sin(tip);
+            const tx = -ny * w.side, ty = nx * w.side;
+            const x = w.x + nx * R, y = w.y + ny * R;
+            ctx.moveTo(x - tx * 6 + nx * 4.5, y - ty * 6 + ny * 4.5);
+            ctx.lineTo(x, y);
+            ctx.lineTo(x - tx * 6 - nx * 4.5, y - ty * 6 - ny * 4.5);
+        }
+        ctx.strokeStyle = `rgba(${GUIDE},0.95)`;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+    }
+    guideTie(preview.from, cord, k);
+    guideTie(preview.to, cord, k);
+    if (!preview.path) guideLabel(preview.edit ? 'Round a wheel (let go: as it was)' : 'Pull it round a wheel', preview.to.x, preview.to.y, k);
+    ctx.restore();
+}
+
+// What the Pulley tool would do at the pointer, while nothing is dragged (tools/pulley.js pulleyHover): the ends
+// of ropes a press can take hold of, ringed (the one under the pointer brightly, with what a drag does); a wheel
+// under the pointer, ringed; otherwise the wheel a click would place and where a rope pressed here would be tied
+export function drawPulleyHover(hover, k) {
+    ctx.save();
+    hover.ends.forEach((e, i) => {
+        if (i === hover.hot) return;
+        guideRing(e.x, e.y, 6 * k, 0.4, 1.3 * k);
+    });
+    if (hover.hot >= 0) {
+        const e = hover.ends[hover.hot];
+        guideRing(e.x, e.y, 8 * k, 1, 2 * k);
+        guideLabel('Drag to tie it again', e.x, e.y, k);
+    } else if (hover.wheel) {
+        guideRing(hover.wheel.x, hover.wheel.y, hover.wheel.r + 3.5, 0.75, 1.6);
+    } else if (hover.tie) {
+        const t = hover.tie;
+        if (hover.place) guideRing(t.x, t.y, hover.place.r, 0.7, 1.5, [5, 6]);
+        guideTie(t, ROPE, k, false);
+    }
     ctx.restore();
 }
 

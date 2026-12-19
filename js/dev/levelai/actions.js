@@ -17,6 +17,7 @@
 //                                             [x0, y0, ...]     a rope, dragged through these points (the last one
 //                                                               twice, so it is played back exactly where it was)
 // capture() turns the pieces the player has drawn in the level open now back into actions (the recorder).
+import { Composite, world } from '../../core/engine.js';
 import { state } from '../../core/state.js';
 import { FAMILY, playAction, strokesOf } from '../../challenges/solutions.js';
 
@@ -26,6 +27,7 @@ export const TOOLS = Object.keys(FAMILY);
 export const applyAction = playAction;
 
 const r1 = x => Math.round(x * 10) / 10;
+const isPulleyRope = c => !!c.customMeta && c.customMeta.jointType === 'pulley';
 
 // Where a stroke body's points are in the world, at its pose before Go (state.initialSnapshots keeps that pose
 // for loose bodies; fixed ones never move)
@@ -45,7 +47,9 @@ export function capture() {
         if (!entry.challengeStroke) continue;
         if (entry.pulleyAction) {
             // A wheel or a rope: the action the Pulley tool was given, as it was given (tools/pulley.js keeps it),
-            // so playing it back makes the same wheel and the same rope to the last bit
+            // so playing it back makes the same wheel and the same rope to the last bit. A rope taken hold of and
+            // tied again is a later step (scene/editing.js replaceRope): the step whose rope is gone is passed by.
+            if ((entry.constraints || []).some(isPulleyRope) && !entry.constraints.some(c => Composite.allConstraints(world).includes(c))) continue;
             actions.push({ tool: 'pulley', args: [...entry.pulleyAction.args] });
             continue;
         }

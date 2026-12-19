@@ -22,7 +22,7 @@ import { finalizeJointCreation } from '../tools/joints.js';
 import { drillAt, drillRadius } from '../tools/drill.js';
 import { hammerAt } from '../tools/hammer.js';
 import { fireLaser } from '../tools/laser.js';
-import { pulleyPointerDown, pulleyPointerMove, pulleyPointerUp } from '../tools/pulley.js';
+import { pulleyGrab, pulleyPointerDown, pulleyPointerMove, pulleyPointerUp } from '../tools/pulley.js';
 import { weldAlong } from '../tools/welder.js';
 import { dispenserAngle, makeDispenser } from '../toys/dispensers.js';
 import { makeFan } from '../toys/fans.js';
@@ -326,6 +326,9 @@ function pointerDownAt(e) {
     // Everything below creates something, and only inside the world (see keepInWorld)
     if (!inWorld(pt)) return;
 
+    // The Pulley tool takes hold of the end of a rope there is, to tie it again: no new piece (tools/pulley.js)
+    if (tool === 'pulley' && (!state.challenge || !state.challenge.tools || state.challenge.tools.includes(tool)) && pulleyGrab(pt, e)) return;
+
     // In challenge mode that costs a piece. The blowtorch makes nothing and costs none, so it still works
     // once the pieces are spent
     if (!challengeAllowsTool(tool) || (tool !== 'blowtorch' && !challengeAllowsNewPiece())) return;
@@ -410,8 +413,8 @@ function pointerDownAt(e) {
         return;
     }
     if (tool === 'pulley') {
-        // A click places a wheel, a drag threads a rope over the wheels it crosses (tools/pulley.js). One rope at a
-        // time: the kaleidoscope's copies are left out, as the terrain's are.
+        // A click places a wheel, a drag pulls a rope round wheels (tools/pulley.js). One rope at a time: the
+        // kaleidoscope's copies are left out, as the terrain's are.
         pulleyPointerDown(pt, e);
         return;
     }

@@ -373,8 +373,8 @@ sub-folder, open both versions as `<iframe>`s in one page and call `simTimes` on
   six convex parts. Stars made before real stars came out as upright pentagons: saved ones still load as those,
   and that upright pentagon is what the spray's Pentagon makes.
 - The Liquid panel's **Flow** sets how much pours at a time, from a trickle (¼×) to a gush (3×).
-- The **Pulley** tool (in the Build group): click to place a wheel, then drag from one thing across the wheels to another
-  to thread a rope over them (see Toys). Its panel sets the wheels' size, whether the next ropes are
+- The **Pulley** tool (in the Build group): click to place a wheel, then drag from one thing round the wheels to another
+  to run a rope over them, and drag a rope's end to tie it again (see Toys). Its panel sets the wheels' size, whether the next ropes are
   Breakable and at what pull they snap, and whether they are Wooden.
 - The toolbar holds its tools in groups: **Draw** (Freehand, Shape, Spray, Jelly, Liquid, Kaleidoscope), **Build**
   (Rope, Wall, Terrain, Joint, Pulley, Portal, Note block), **Machines** (Thruster, Car, Fan, Magnet, Dispenser),
@@ -512,11 +512,19 @@ since the world is wide; "Play upright anyway" carries on. The menus work either
   one is pulled back as hard, so on a rope or a car it picks scrap up.
 - **Pulley**: under More tools. Click to place a wheel: on empty space or on something fixed it stays put, on
   something loose it rides on it (pinned by its middle, turning freely, not colliding with it). Then press on a thing
-  (or on empty space, for a fixed end), drag across the wheels and let go on another thing: the rope runs over each
-  wheel the drag crossed, in order, on the side of its middle the drag passed, and is as long as it is then. It can go
+  (or on empty space, for a fixed end) and pull the rope out. In the hand it is a taut string: pulled against a wheel
+  it catches it, on the side it meets it; pulled further round it wraps further; pulled back the way it came it comes
+  off again (and it cannot be wound right round a wheel: there it comes off too). Let go on another thing: the rope
+  runs over the wheels it was on and is as long as it is then. It can go
   slack, never longer: the same pull all along, so a wheel riding on a load with the rope under it lifts the load
-  with half the pull, and two riding wheels with a quarter. While dragging, the rope shows taut over the wheels
-  crossed so far; a drag that crosses no wheel makes nothing and says so. The rope passes through things, touches
+  with half the pull, and two riding wheels with a quarter. While dragging, what shows is the rope letting go would
+  make: its wheels ringed, an arrow round each the way the rope runs, the wheels it could still go round ringed
+  faintly, and at each end a knot (tied to a thing) or a peg (fixed in the air). An end let go within a few pixels
+  of a thing's middle ties to the middle (a cross marks it), where a load hangs straight; a wheel placed there sits
+  on the middle too. A rope over no wheel makes nothing and says so. With the Pulley tool the ends of ropes are
+  ringed: drag one to take the rope in the hand again, still over its wheels, and pull it round more wheels, off
+  the ones it has, or to another tie. That replaces the rope as one undo step (in a level, as the same piece; the
+  level's own ropes can't be taken). Shift starts a new rope at a rope's end instead. The rope passes through things, touches
   nothing and has no weight; a slack rope hangs in its lowest strand. A wheel's radius is 10 to 40 px (the
   panel; 16 to start). The eraser takes a rope near any strand, and a wheel with its rope. A wheel and a rope are
   one undo step each, and in a level one piece each. The laser snaps a rope where its beam crosses it, and a blast
