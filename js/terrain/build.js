@@ -19,7 +19,7 @@ const CHUNK_POINTS = 25; // a stroke keeps at most 29 points, so long ground is 
 const MAX_CHUNKS = 5;
 const SLAB_THICKNESS = 12;
 
-// Drops are bodies like any other: a landscape brings at most this many, and none once the world already
+// A landscape brings at most this many drops, and none once the world already
 // holds a lot of fluid
 export const TERRAIN_DROP_BUDGET = 350;
 const GRAIN_BUDGET = 150; // of those, loose sand grains

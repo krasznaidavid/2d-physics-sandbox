@@ -17,18 +17,13 @@ that liquids behave like liquids, cost less, and can be many more.
   deep water squeezes and splashes are lively (see "Stage 1 results").
 - **Stage 2 done:** the drop store `js/physics/drops/`, on bodies, with every check unchanged (see "Stage 2
   results").
-- **Stage 3 done, on the branch `particle-water`:** water is particles **by default** since 2026-12-19, when the
-  user played it and said to make it so (see "Stage 3 results"). `?liquid=bodies` in the address brings back body
-  drops, as does a browser that can't load the solver. Stage 4 is next. **Merging:** `drop-store` and
-  `particle-water` go into `main` after the pulleys work lands, and then main's lab baselines (`dev/lab/`, ignored
-  by git, one set per checkout) are retaken with particles: the body-drop ones are kept in
-  `dev/lab/bodies-baselines/` here.
-- **Stage 4 done, on the branch `particle-kinds`** (from `particle-water`): acid, oil, lava, tar and molten glass
-  are particles (see "Stage 4 results"). The lab baselines in this worktree are retaken with stage 4. Whether it
-  goes into main with `particle-water` is the user's call at merge time.
-- **Stage 5 done, and its gate passed, on the branch `particle-grains`** (from `particle-kinds`): sand, gunpowder,
-  ash, slag and cinders are particles, and pile within 15% of body grains (see "Stage 5 results"). Three sand levels
-  are still to be played. It goes into main with the others, or not, at merge time.
+- **Stages 3 to 5 done, and merged into `main` on 2026-12-19** (with the pulleys, the toolbar groups and real rope
+  R0): water (stage 3), acid, oil, lava, tar and molten glass (stage 4), and sand, gunpowder, ash, slag and cinders
+  (stage 5, its gate passed) are particles. See "Stage 3 results" to "Stage 5 results", and the merge under "Stage 6
+  results".
+- **Stage 6 partly done:** the body drops and `?liquid=` are deleted, the README is brought up to date, and the
+  caps are measured on the PC and the phone. **Waiting on the user:** how many drops to aim for (the caps), and with
+  it the Benchmarks' drop counts. The still-pool skip is not built: see "Stage 6 results".
 
 ## Why, and what the prototype showed
 
@@ -741,6 +736,63 @@ this worktree are retaken with stage 5.
 - Raise the caps (dispensers, terrain, a level's pour) to what the phone holds at 60 frames a second and what
   Rewind's memory allows.
 - README ("Code layout", "Adding a kind of matter", the caps), `CLAUDE.md`'s testing notes, and the Benchmarks.
+
+#### Stage 6 results (2026-12-19)
+
+**The merge.** `particle-grains` (holding `drop-store`, `particle-water` and `particle-kinds`) was merged with main
+at `99de151` (the pulleys' stages 0 to 5, the toolbar groups, the Time button, the touch car controls, rope's slack
+and real rope R0) on the branch `liquids-merge`, commit `595b53f`. The conflicts were imports both sides added, the
+step loop (the ropes' end turn, then the particles' step) and Undo and Redo's joints (all a joint holds must be there,
+drops counted). Ropes and drops don't meet: a rope lets drops through, and a wheel is a body like any other.
+- With body drops (`?liquid=bodies`, before stage 6 deleted it) the merge matched main's own baselines in every lab:
+  holelab, the levels, pulleylab, firelab, eleclab.
+- With particles it matched the particle baselines of stage 5, but for four pulley scenes over lava
+  (`pulley-wood-lava`, `pulley-plain-lava` and its two Rewind cases): the wooden rope catches 18 steps sooner (at 83 px
+  along it, not 177) and parts after the same 4.8 s of burning; the plain rope never burns; Rewind brings both back
+  the same way. The Heavy Lifting levels had no particle baseline yet. Both were retaken (levels: 111, pulleys: 30).
+  `checkSolutions()` passes, Heavy Lifting's five included (Sand Lift with particle sand), and drawlab's checks and
+  mattercheck are `[]`.
+- rewindlab: no errors in 241 scenes, the electricity lab's 24 and pulleylab's 30. Three scenes with drops don't come
+  back the same after a Rewind (`acid-gate`, `elec-pool`, `elec-acid`: the bodies to the bit, the drops or the acid's
+  fumes not), and `preset:cradle`, as always. The first three did so before the merge too (the stage 5 code, in a page
+  of its own): an old gap of particle Rewind, not the merge's. Only a started game shows it; a lab copy of the same
+  code imported into another page does not.
+- Dune Buggy and Hourglass, played by script with both kinds of sand: Dune Buggy's ball sits in a hollow the buggy
+  rolls over (2 of 24 starts solved with particles, none with bodies), and Hourglass solved in none of 60 plays
+  either way. They are hard or unsolvable as built, whichever sand; the user chose to leave them.
+
+**The body backend, deleted.** `createDrop` makes only particles; `?liquid=bodies` is gone, and with it the body
+drops' rolling resistance in `box2d/body.js` and `createDrop`'s frictionAir argument (particles never read it). Every
+lab is unchanged by it.
+- A browser that can't load the solver: the solver is WebAssembly and loads as Box2D does (a top-level `await` with
+  no fallback), so such a browser gets what one that can't load Box2D gets: the game doesn't start. Every browser
+  that runs the game runs WebAssembly already, so the body fallback only ever covered a failed download of
+  `vendor/liquid/liquid.wasm` alone.
+- The data of the kinds (restitution, `alwaysAwake` and the like in `js/matter/drops.js`) stays: mattercheck checks
+  the tables against it, and the grains take their friction, air and weight from it.
+
+**The caps, measured** (`dev/lab/capslab.js`, scratch: drops poured across the floor and settled, then a whole
+`physicsStep` timed, median of six blocks; Rewind's cost is each drop's motion row, 6 float32, in 300 snapshots, so
+7.2 KB a drop for its 10 seconds):
+
+| Drops | Water, PC | Sand, PC | Water, phone | Sand, phone | Rewind |
+|---|---|---|---|---|---|
+| 1,500 | 0.64 ms | 1.33 ms | 4.8 ms | 11.1 ms | 10.8 MB |
+| 3,000 | 1.31 ms | 2.61 ms | 9.5 ms | 22.1 ms | 21.6 MB |
+| 5,000 | 2.25 ms | 4.36 ms | 16.7 ms | 38.3 ms | 36 MB |
+| 8,000 | 4.16 ms | 7.55 ms | | | 57.6 MB |
+
+The phone: the Honor Magic V2 over USB, the merged game served from the PC, cores capped at about two thirds of top
+speed (2.23 of 3.19 GHz), Thermal Status 0, screen at 90 Hz, Advanced Protection on (as in every phone number
+here). A frame at 60 fps has 16.7 ms for the step and the drawing together, so the phone holds about 2,500 drops of
+water or 1,000 grains; the PC holds 8,000 of either with room to spare. Grains cost about twice what water does:
+their contacts are solved four passes in two sub-steps of their own. The caps today (dispensers 1,500 live, terrain
+350 a landscape and none past 1,500 in the world, a level's pour at most 400) were set for body drops, which cost
+about ten times as much on the phone (stage 0).
+
+**Still to decide (the user):** the caps, from the table above, and with them the Benchmarks' drop counts. Rewind
+needs no fewer snapshots up to about 5,000 drops (36 MB). The still-pool skip waits on that choice: at today's caps
+the phone has room without it.
 
 ## Checks, in one place
 
