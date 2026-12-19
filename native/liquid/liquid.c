@@ -80,6 +80,7 @@ static void *alloc(u32 bytes) {
 #define CIRCLE 1
 
 static i32 maxDrops, n, steps, iterations;
+static f32 airDrag;  // the share of its speed a drop loses to the air each step (the game's frictionAir); 0 in the lab
 static f32 width, height, gravity, gravityX, pressure, maxPressure, damping, tensionPressure, tensionNormal, powderStrength;
 static f32 D, inv, ox, oy;
 static i32 cols, rows, cells;
@@ -142,7 +143,7 @@ static void setShapesEmpty(void);
 EXPORT(lq_init)
 void lq_init(i32 max, f32 w, f32 h, f32 r, f32 g, i32 iters, f32 press, f32 maxPress, f32 damp, f32 tensP, f32 tensN, f32 powder) {
     heapTop = (u32)&__heap_base;
-    maxDrops = max; width = w; height = h; gravity = g; gravityX = 0; iterations = iters;
+    maxDrops = max; width = w; height = h; gravity = g; gravityX = 0; airDrag = 0; iterations = iters;
     pressure = press; maxPressure = maxPress; damping = damp; tensionPressure = tensP; tensionNormal = tensN; powderStrength = powder;
     D = r * 2; inv = 1 / D;
     n = 0; steps = 0; contacts = 0; bodyContacts = 0; overflow = 0; hits = 0; bodies = 0;
@@ -194,6 +195,7 @@ void lq_set(i32 which, f32 v) {
         case 14: limitSpeed = v; break;
         case 15: gravityX = v; break;   // (the game's gravity can point any way: 15 across, 16 down)
         case 16: gravity = v; break;
+        case 17: airDrag = v; break;
         default: break;
     }
     for (i32 k = 0; k < K; k++) kInvMass[k] = 1 / (kMass[k] * dropMass);
@@ -619,6 +621,10 @@ void lq_solve(f32 dt) {
         }
     }
 
+    if (airDrag > 0) {
+        const f32 keep = 1 - airDrag * dt;
+        for (i32 i = 0; i < n; i++) { vx[i] *= keep; vy[i] *= keep; }
+    }
     const f32 g = gravity * dt, gx = gravityX * dt;
     if (gx != 0) for (i32 i = 0; i < n; i++) vx[i] += gx;
     for (i32 i = 0; i < n; i++) vy[i] += g;

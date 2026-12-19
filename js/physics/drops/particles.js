@@ -14,6 +14,7 @@
 import { loadLiquid, newLiquidInstance } from '../../../vendor/liquid/liquid.js';
 import { box2d as B } from '../box2d/load.js';
 import { PER_SECOND, b2 } from '../box2d/world.js';
+import { FLUID_TYPES } from '../../matter/tables.js';
 
 export const particlesOn = typeof location !== 'undefined' && new URLSearchParams(location.search).get('liquid') === 'particles';
 if (particlesOn) await loadLiquid();
@@ -48,6 +49,8 @@ function start() {
     w.lq_init(MAX_DROPS, 1600, 900, RADIUS, 0.1188, 2, 0.05, 0.25, 1, 0.2, 0.2, 0.5);
     for (const k of Object.values(KINDS)) w.lq_set_kind(k.index, k.mass, k.viscous, k.tensile ? 1 : 0, k.powder ? 1 : 0);
     w.lq_set(4, DROP_MASS);
+    // The air slows a drop as it slows a body drop of water (its frictionAir: Box2D's linear damping)
+    w.lq_set(17, FLUID_TYPES.water.frictionAir);
 }
 
 // The solver's arrays: views into its memory, made again when the memory grew or sorting swapped them
@@ -271,6 +274,7 @@ export function clearParticles() {
     handles.length = 0;
     waiting.length = 0;
     byId.clear();
+    forgetTouches();
     version++;
 }
 
@@ -377,7 +381,11 @@ function passPushes() {
 
 // One step of the liquid (physicsStep, after Box2D's). engine: the game's (its gravity)
 export function stepParticles(engine) {
-    if (!w || handles.length === 0) return;
+    if (!w) return;
+    if (handles.length === 0) {
+        if (touches > 0 || lastTouch.size > 0) forgetTouches();
+        return;
+    }
     const g = engine.gravity;
     const gx = g.x * g.scale * STEP_MS * STEP_MS, gy = g.y * g.scale * STEP_MS * STEP_MS;
     if (gx !== gravityX || gy !== gravityY) {
@@ -411,7 +419,7 @@ export function stepParticles(engine) {
         }
         if (ja !== 0 && body.inertia !== Infinity) B.b2Body_ApplyAngularImpulse(rec.id, ja * PER_SECOND, true);
     }
-        readTouches();
+    readTouches();
     // Where every drop is now; a drop the solver let go of (it left the world) is used up
     const n = w.lq_get(0);
     const seen = ++stamp;
@@ -448,6 +456,7 @@ export function stepParticles(engine) {
         handles.length = k;
         version++;
     }
+    if (hits > 0) fireImpacts();
 }
 let stamp = 0;
 const handleAt = [];          // the drop at each index of the solver's arrays after the last step
@@ -488,6 +497,11 @@ let touches = 0;
 const nearest = new Map();
 function readTouches() {
     touches = 0;
+    hits = 0;
+    hitNow.clear();
+    touchStep++;
+    // Now and then, forget the touches long over
+    if ((touchStep & 63) === 0) for (const [pair, last] of lastTouch) if (touchStep - last > REST_STEPS) lastTouch.delete(pair);
     const count = w.lq_get(3);
     if (count === 0) return;
     const buf = w.memory.buffer;
@@ -502,6 +516,26 @@ function readTouches() {
         const h = byId.get(ID[di[c]]);
         if (!h) continue;
         const d = (1 - cw[c]) * D;           // the drop's centre to the shape
+        // (Every touch the solver lists is within its reach of the body: the drop is near it this step)
+        const pair = h._pid * PAIR_SPAN + (bodies[slot].id % PAIR_SPAN);
+        // Coming within reach after a while out of it: a hit (fireImpacts), with the speed it came in at (the solver
+        // slows it from here on)
+        const last = lastTouch.get(pair);
+        const fresh = last === undefined || touchStep - last > REST_STEPS;
+        if (fresh && d > HIT_REACH) continue;     // not near it yet: still out of reach for the next step's hit
+        if (fresh && h.velocity.x * nx[c] + h.velocity.y * ny[c] > 0 && !hitNow.has(pair)) {
+            hitNow.add(pair);
+            const k = hits++;
+            hitA[k] = h;
+            hitB[k] = bodies[slot];
+            hitVx[k] = h.velocity.x;
+            hitVy[k] = h.velocity.y;
+            hitNx[k] = nx[c];
+            hitNy[k] = ny[c];
+            hitX[k] = X[di[c]] + nx[c] * d;
+            hitY[k] = Y[di[c]] + ny[c] * d;
+        }
+        near.push(pair);
         if (d > TOUCH) continue;
         const key = h._pid * MAX_BODIES + slot;
         const was = nearest.get(key);
@@ -520,6 +554,53 @@ function readTouches() {
         touchX[touches] = X[di[c]] + nx[c] * d;
         touchY[touches] = Y[di[c]] + ny[c] * d;
         touches++;
+    }
+    for (let k = 0; k < near.length; k++) lastTouch.set(near[k], touchStep);
+    near.length = 0;
+}
+
+// ---- Hits: a drop that starts to touch a body, handed to the impact fns as Box2D's hits are (contacts.js onImpact)
+// Water lying on a thing drifts in and out of touching it, but stays within the solver's reach of it: only a touch
+// after REST_STEPS steps out of reach is a hit.
+const PAIR_SPAN = 1 << 22;
+const REST_STEPS = 4;
+const HIT_REACH = 10;         // px: a hit is a drop coming this close, moving in (the solver's reach is 11.6)
+const lastTouch = new Map();  // drop and body -> the last step the drop was within reach of the body
+const near = [];
+const hitNow = new Set();
+const hitA = [], hitB = [], hitVx = [], hitVy = [], hitNx = [], hitNy = [], hitX = [], hitY = [];
+let hits = 0;
+let touchStep = 0;
+const impactFns = [];
+// (The solver gives ids out again once their drops are gone: a touch remembered from an old drop must not hide a new
+// one's hit)
+function forgetTouches() {
+    touches = 0;
+    lastTouch.clear();
+    hits = 0;
+}
+export function onParticleImpact(fn) {
+    impactFns.push(fn);
+}
+
+const impact = { speed: 0, mass: 0, speedA: 0, speedB: 0, approach: 0, point: null };
+function fireImpacts() {
+    const n = hits;
+    hits = 0;
+    for (let k = 0; k < n; k++) {
+        const h = hitA[k], body = hitB[k];
+        if (h._pid < 0 || !body._b2) continue;
+        const vx = hitVx[k], vy = hitVy[k];
+        const bv = body.velocity;
+        const dvx = vx - bv.x, dvy = vy - bv.y;
+        impact.speed = Math.hypot(dvx, dvy);
+        impact.approach = Math.abs(dvx * hitNx[k] + dvy * hitNy[k]);
+        impact.mass = body.isStatic ? h.mass : Math.min(h.mass, body.mass);
+        impact.speedA = Math.hypot(vx, vy);
+        impact.speedB = Math.hypot(bv.x, bv.y);
+        // A fresh point each hit: a fn may keep it
+        impact.point = { x: hitX[k], y: hitY[k] };
+        for (let f = 0; f < impactFns.length; f++) impactFns[f](h, body, impact);
     }
 }
 
