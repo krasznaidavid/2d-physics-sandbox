@@ -128,7 +128,8 @@ export function drawPulleyRope(c, meta) {
     ctx.save();
     // (taken hold of by the Pulley tool: faint, where it was, under the rope in the hand)
     const held = state.pulleyDrag;
-    if (held && held.edit === c && held.moved) ctx.globalAlpha = 0.28;
+    // (or over a wheel it is moving: its ropes are drawn as they would run then)
+    if (held && held.moved && (held.edit === c || (held.wheel && held.wheel.to && !held.wheel.to.blocked && c.via.includes(held.wheel.body)))) ctx.globalAlpha = 0.28;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     tracePath(path, sag);
@@ -487,16 +488,19 @@ function guideTie(t, cord, k, ringed = true) {
     ctx.strokeStyle = ROPE_EDGE;
     ctx.stroke();
     if (ringed) guideRing(t.x, t.y, 7 * k, 0.8, 1.4 * k, t.body ? null : [3 * k, 3 * k]);
-    if (t.snapped) {
-        ctx.beginPath();
-        for (const [ux, uy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-            ctx.moveTo(t.x + ux * 9 * k, t.y + uy * 9 * k);
-            ctx.lineTo(t.x + ux * 14 * k, t.y + uy * 14 * k);
-        }
-        ctx.strokeStyle = `rgba(${GUIDE},0.9)`;
-        ctx.lineWidth = 1.4 * k;
-        ctx.stroke();
+    if (t.snapped) guideCross(t.x, t.y, 9 * k, 14 * k, k);
+}
+
+// Four ticks round (x, y), from `from` out to `to`: it has gone to the middle of the body under it
+function guideCross(x, y, from, to, k) {
+    ctx.beginPath();
+    for (const [ux, uy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        ctx.moveTo(x + ux * from, y + uy * from);
+        ctx.lineTo(x + ux * to, y + uy * to);
     }
+    ctx.strokeStyle = `rgba(${GUIDE},0.9)`;
+    ctx.lineWidth = 1.4 * k;
+    ctx.stroke();
 }
 
 function guideLabel(text, x, y, k) {
@@ -514,8 +518,61 @@ function guideLabel(text, x, y, k) {
 // over its wheels in its own colour, or, over no wheel yet, a dashed line from where it is tied, with what to do.
 // Its wheels are ringed, with an arrow the way the rope runs round each; the wheels it could still go round are
 // ringed faintly; each end shows what it ties to. k: world px a screen pixel.
+// A wheel in the hand (tools/pulley.js wheelPreview): the wheel where it would go, as it would be there (a fixed
+// one has its dashed ring), ringed; its ropes as they would run then; a dashed ring where it is now and a line
+// from there; a cross where it has gone to a body's middle, and a word where it would ride or can't go
+function drawWheelMove(m, k) {
+    const { from, to } = m;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    guideRing(from.x, from.y, from.r + 3.5, 0.55, 1.4 * k, [4 * k, 5 * k]);
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(to.x, to.y);
+    ctx.setLineDash([3 * k, 6 * k]);
+    ctx.strokeStyle = `rgba(${GUIDE},0.35)`;
+    ctx.lineWidth = 1.2 * k;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (!to.blocked) {
+        for (const r of m.ropes) {
+            tracePath(r.path, null);
+            ctx.strokeStyle = `rgba(${GUIDE},0.22)`;
+            ctx.lineWidth = 9;
+            ctx.stroke();
+            ctx.strokeStyle = ROPE_EDGE;
+            ctx.lineWidth = 4;
+            ctx.stroke();
+            ctx.strokeStyle = cordOf(r.kind);
+            ctx.lineWidth = r.kind.ropeKind === METAL ? 1.6 : 2.2;
+            ctx.stroke();
+        }
+    }
+    ctx.globalAlpha = to.blocked ? 0.35 : 0.92;
+    drawPulleyWheel(m.ghost);
+    ctx.globalAlpha = 1;
+    if (to.blocked) {
+        ctx.beginPath();
+        ctx.arc(to.x, to.y, to.r + 3.5, 0, TAU);
+        ctx.strokeStyle = 'rgba(253,164,175,0.95)';
+        ctx.lineWidth = 2 * k;
+        ctx.stroke();
+        guideLabel('A wheel is in the way', to.x + to.r * 0.7, to.y - to.r * 0.7, k);
+    } else {
+        guideRing(to.x, to.y, to.r + 3.5, 0.95, 2 * k);
+        if (to.snapped) guideCross(to.x, to.y, to.r + 7 * k, to.r + 13 * k, k);
+        if (!m.ghost.isStatic) guideLabel('Rides on this', to.x + to.r * 0.7, to.y - to.r * 0.7, k);
+    }
+    ctx.restore();
+}
+
 export function drawRopePreview(preview, k) {
     if (!preview) return;
+    if (preview.wheelMove) {
+        drawWheelMove(preview.wheelMove, k);
+        return;
+    }
     const cord = cordOf(preview.kind);
     const beat = 0.5 + 0.5 * Math.sin(performance.now() / 260);
     ctx.save();
@@ -586,7 +643,9 @@ export function drawPulleyHover(hover, k) {
         guideRing(e.x, e.y, 8 * k, 1, 2 * k);
         guideLabel('Drag to tie it again', e.x, e.y, k);
     } else if (hover.wheel) {
-        guideRing(hover.wheel.x, hover.wheel.y, hover.wheel.r + 3.5, 0.75, 1.6);
+        const w = hover.wheel;
+        guideRing(w.x, w.y, w.r + 3.5, w.movable ? 1 : 0.6, w.movable ? 2 : 1.4);
+        if (w.movable) guideLabel('Drag to move it', w.x + w.r * 0.7, w.y - w.r * 0.7, k);
     } else if (hover.tie) {
         const t = hover.tie;
         if (hover.place) guideRing(t.x, t.y, hover.place.r, 0.7, 1.5, [5, 6]);

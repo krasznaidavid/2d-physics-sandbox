@@ -305,8 +305,21 @@ be changed by starting again, and a wheel once crossed stayed crossed. Now (`js/
   the old rope's stroke, so the piece count does not move, and the press is taken before a piece is asked for, so
   it works with none left. The recorder passes by a rope step whose rope is gone. The new rope has its length as
   it is then and none of the old one's heat or fire.
-- **Left out:** moving a wheel with the Pulley tool (the Select tool does it outside levels), a rope made slack
-  on purpose, a key to drop a drag (a drag let go where it began, or over no wheel, makes nothing).
+- **Moving a wheel** (added 2026-12-19): a press on a wheel takes the wheel (Shift: a rope from under it, as
+  before). Let go, it is as a wheel placed afresh there would be: fixed on empty space or on something fixed, riding
+  on something loose (a new pin; the old one goes), snapped to the body's middle when near, never on another wheel.
+  Each rope over it is made as much longer or shorter as its path has become (`length = new path + the slack it
+  had`), so a taut rope stays taut and nothing is hauled, also while the world runs; Undo and Redo move it back and
+  forth by the same rule (`scene/editing.js` `moveWheel`, a `wheelMove` step). In a level: only the player's own
+  wheels (the campaign's pulley levels have none: `pulleyWheels: false`), only before Go, and no piece. For the
+  recorder the step says how its pieces would be made now (the wheel as a click at its middle, each rope over it
+  as its own taut line), and `capture()` plays a wheel or rope at the last step that says how; a rope that would
+  come out as another rope played back (it has let a wheel go, or runs through a wheel it isn't round) makes
+  `capture()` throw. Guides: a hovered wheel is ringed with "Drag to move it"; in the hand, the wheel where it
+  would go, its ropes as they would run, the old ropes faint, a dashed ring where it is, "Rides on this" or "A
+  wheel is in the way".
+- **Left out:** a rope made slack on purpose, a key to drop a drag (a drag let go where it began, or over no
+  wheel, makes nothing), a wheel that follows the pointer live through a running world.
 
 ### 6. Drawing
 

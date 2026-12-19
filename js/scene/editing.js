@@ -1,14 +1,15 @@
 // Removing things: undo, clear and the eraser.
 import { exitChallenge, isLockedInChallenge, reclaimChallengePiece, refundChallengePiece } from '../challenges/challenge.js';
-import { Composite, Constraint, world, worldAdd, worldClear, worldRemove } from '../core/engine.js';
+import { Body, Composite, Constraint, world, worldAdd, worldClear, worldRemove } from '../core/engine.js';
 import { state } from '../core/state.js';
 import { rebuildArenaBoundaries } from '../physics/arena.js';
 import { recordPoseSnapshot, wakeAllBodies, wakeBody } from '../physics/body-utils.js';
 import { erasePickupAt } from '../editor/level.js';
 import { redoGoalEdit, undoGoalEdit } from '../tools/select-goal.js';
-import { getUserBodyAtPoint, localToWorld } from '../physics/queries.js';
+import { getUserBodyAtPoint, linkCollisionGroups, localToWorld } from '../physics/queries.js';
 import { isPulley, jointAllIn, jointTouches } from '../physics/joint-bodies.js';
-import { distanceToRope, snappedRopes } from '../physics/pulley-joints.js';
+import { distanceToRope, makeWheelPin, pulleyPath, pulleysInWorld, snappedRopes, wheelPinOf } from '../physics/pulley-joints.js';
+import { setFixed } from '../physics/body-props.js';
 import { autoSaveScene } from './serialize.js';
 import { clearWells, removeWell, restoreWell } from '../toys/holes/core.js';
 import { horizonOf } from '../toys/holes/size.js';
@@ -86,6 +87,7 @@ export function undoLastAction() {
         if (entry.holeEdit) undoHoleEdit(entry); // the Select tool changed or moved a hole...
         if (entry.holeDeleted) restoreWell(entry.holeDeleted); // ...or deleted it
         if (entry.goalEdit) undoGoalEdit(entry); // the level editor's goal zone, moved or resized
+        if (entry.wheelMove) shiftWheel(entry.wheelMove.wheel, entry.wheelMove.before); // the Pulley tool moved a wheel
         if (entry.deleted) restoreDeleted(entry.deleted);
         refundChallengePiece(entry);
         const h = state.actionHistory;
@@ -157,6 +159,7 @@ export function redoLastAction() {
     if (entry.holeEdit) redoHoleEdit(entry);
     if (entry.holeDeleted) removeWell(entry.holeDeleted, 'erased');
     if (entry.goalEdit) redoGoalEdit(entry);
+    if (entry.wheelMove) shiftWheel(entry.wheelMove.wheel, entry.wheelMove.after);
     if (entry.deleted) removeDeleted(entry.deleted);
     state.actionHistory.push(entry);
     wakeAllBodies();
@@ -257,6 +260,84 @@ export function replaceRope(old, rope, pulleyAction) {
     h.push(entry);
     for (const b of [old.bodyA, old.bodyB, rope.bodyA, rope.bodyB]) if (b) wakeBody(b);
     autoSaveScene();
+}
+
+// ---- A wheel moved by the Pulley tool (tools/pulley.js) --------------------------------------------------------
+// A wheel's place is { x, y, fixed, on, pin, onX, onY }: its middle, whether it is fixed, the loose body it rides on
+// (null: none), the pin that holds it there and where that body was then. Moved, it is as a wheel placed afresh at
+// the new spot would be: fixed on empty space or on something fixed, riding on something loose. Its ropes are made
+// as much longer or shorter as their way round it has become, so a taut rope stays taut and nothing is hauled or
+// dropped by the move (a slack one keeps its slack). Undo and Redo move it the same way, so they haul nothing
+// either, whatever has happened since.
+
+// Puts wheel in place: fixed or loose, its old pin out and this place's in, colliding with all but what it rides on
+function putWheel(wheel, place) {
+    // (what it rode on may be gone by the time a move is undone, burnt or blown up: then it is loose there)
+    const on = place.on && Composite.allBodies(world).includes(place.on) ? place.on : null;
+    const pin = wheelPinOf(wheel);
+    if (pin && pin !== place.pin) {
+        worldRemove(pin);
+        markTakenAway([pin]);
+    }
+    setFixed(wheel, place.fixed);
+    // (on a body that has moved since, where its pin now is)
+    const carried = !!on && (on.position.x !== place.onX || on.position.y !== place.onY);
+    Body.setPosition(wheel, carried
+        ? { x: on.position.x + place.pin.pointB.x, y: on.position.y + place.pin.pointB.y }
+        : { x: place.x, y: place.y });
+    Body.setVelocity(wheel, { x: 0, y: 0 });
+    Body.setAngularVelocity(wheel, 0);
+    wheel.collisionFilter.group = 0;
+    if (on) {
+        linkCollisionGroups(wheel, on);
+        if (!Composite.allConstraints(world).includes(place.pin)) {
+            worldAdd(place.pin);
+            unmarkTakenAway([place.pin]);
+        }
+        wakeBody(on);
+    }
+    if (wheel.isStatic) state.initialSnapshots.delete(wheel.id);
+    else recordPoseSnapshot(wheel); // (where Reset Pose puts it back)
+    wakeBody(wheel);
+}
+
+// Puts wheel in place and takes its ropes' lengths along. Returns those ropes.
+function shiftWheel(wheel, place) {
+    if (!Composite.allBodies(world).includes(wheel)) return [];
+    const ropes = pulleysInWorld().filter(c => c.via.includes(wheel));
+    const slack = ropes.map(c => {
+        const path = pulleyPath(c);
+        return path ? Math.max(0, c.length - path.length) : null;
+    });
+    putWheel(wheel, place);
+    ropes.forEach((c, i) => {
+        const path = slack[i] === null ? null : pulleyPath(c);
+        if (path) c.length = path.length + slack[i];
+        for (const b of [c.bodyA, c.bodyB]) if (b) wakeBody(b);
+    });
+    return ropes;
+}
+
+// Moves wheel so its middle is at (x, y), riding on `on` if that is a loose body, as one undo step. Returns the
+// step (its wheelMove.ropes: the ropes over the wheel), so the tool can say how its pieces would be made now
+// (wheelMove.actions, for the recorder).
+export function moveWheel(wheel, x, y, on) {
+    const pin = wheelPinOf(wheel);
+    const held = pin ? pin.bodyB : null;
+    const before = {
+        x: wheel.position.x, y: wheel.position.y, fixed: wheel.isStatic, on: held, pin,
+        onX: held ? held.position.x : 0, onY: held ? held.position.y : 0
+    };
+    const loose = !!on && !on.isStatic;
+    const after = {
+        x, y, fixed: !loose, on: loose ? on : null, pin: loose ? makeWheelPin(wheel, on, x, y) : null,
+        onX: loose ? on.position.x : 0, onY: loose ? on.position.y : 0
+    };
+    const ropes = shiftWheel(wheel, after);
+    const entry = { bodies: [], constraints: [], wheelMove: { wheel, before, after, ropes, actions: [] } };
+    state.actionHistory.push(entry);
+    autoSaveScene();
+    return entry;
 }
 
 export function eraseAtPoint(pt) {

@@ -328,7 +328,8 @@ function pointerDownAt(e) {
     // Everything below creates something, and only inside the world (see keepInWorld)
     if (!inWorld(pt)) return;
 
-    // The Pulley tool takes hold of the end of a rope there is, to tie it again: no new piece (tools/pulley.js)
+    // The Pulley tool takes hold of the end of a rope there is, to tie it again, or of a wheel, to move it: no
+    // new piece (tools/pulley.js)
     if (tool === 'pulley' && (!state.challenge || !state.challenge.tools || state.challenge.tools.includes(tool)) && pulleyGrab(pt, e)) return;
 
     // In challenge mode that costs a piece. The blowtorch makes nothing and costs none, so it still works

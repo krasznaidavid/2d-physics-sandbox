@@ -380,7 +380,7 @@ sub-folder, open both versions as `<iframe>`s in one page and call `simTimes` on
   and that upright pentagon is what the spray's Pentagon makes.
 - The Liquid panel's **Flow** sets how much pours at a time, from a trickle (¼×) to a gush (3×).
 - The **Pulley** tool (in the Build group): click to place a wheel, then drag from one thing round the wheels to another
-  to run a rope over them, and drag a rope's end to tie it again (see Toys). Its panel sets the wheels' size, whether the next ropes are
+  to run a rope over them, drag a rope's end to tie it again, and drag a wheel to move it (see Toys). Its panel sets the wheels' size, whether the next ropes are
   Breakable and at what pull they snap, and whether they are Wooden.
 - The toolbar holds its tools in groups: **Draw** (Freehand, Shape, Spray, Jelly, Liquid, Kaleidoscope), **Build**
   (Rope, Wall, Terrain, Joint, Pulley, Portal, Note block), **Machines** (Thruster, Car, Fan, Magnet, Dispenser, Spring pad, Bumper, Conveyor),
@@ -530,7 +530,12 @@ since the world is wide; "Play upright anyway" carries on. The menus work either
   on the middle too. A rope over no wheel makes nothing and says so. With the Pulley tool the ends of ropes are
   ringed: drag one to take the rope in the hand again, still over its wheels, and pull it round more wheels, off
   the ones it has, or to another tie. That replaces the rope as one undo step (in a level, as the same piece; the
-  level's own ropes can't be taken). Shift starts a new rope at a rope's end instead. The rope passes through things, touches
+  level's own ropes can't be taken). A wheel is moved the same way: hovered, it is ringed and says so; dragged, it
+  goes where it is let go, as a wheel placed there would be (fixed on empty space or on something fixed, riding on
+  something loose, on its middle when near it), and its ropes grow or shrink with their way round it, so nothing is
+  hauled or dropped by the move. While it is in the hand the wheel and its ropes are shown as they would be. One
+  undo step, and in a level no piece (only the wheels you placed, and only before Go). It can't be let go on another
+  wheel. Shift starts a new rope at a rope's end or from under a wheel instead. The rope passes through things, touches
   nothing and has no weight; a slack rope hangs in its lowest strand. A wheel's radius is 10 to 40 px (the
   panel; 16 to start). The eraser takes a rope near any strand, and a wheel with its rope. A wheel and a rope are
   one undo step each, and in a level one piece each. The laser snaps a rope where its beam crosses it, and a blast

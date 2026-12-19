@@ -28,6 +28,7 @@ export const applyAction = playAction;
 
 const r1 = x => Math.round(x * 10) / 10;
 const isPulleyRope = c => !!c.customMeta && c.customMeta.jointType === 'pulley';
+const isPulleyWheel = b => !!b.customMeta && !!b.customMeta.pulleyWheel;
 
 // Where a stroke body's points are in the world, at its pose before Go (state.initialSnapshots keeps that pose
 // for loose bodies; fixed ones never move)
@@ -43,16 +44,31 @@ export function capture() {
     const c = state.challenge;
     if (!c) throw new Error('No level is open');
     const actions = [];
-    for (const entry of state.actionHistory) {
-        if (!entry.challengeStroke) continue;
-        if (entry.pulleyAction) {
-            // A wheel or a rope: the action the Pulley tool was given, as it was given (tools/pulley.js keeps it),
-            // so playing it back makes the same wheel and the same rope to the last bit. A rope taken hold of and
-            // tied again is a later step (scene/editing.js replaceRope): the step whose rope is gone is passed by.
-            if ((entry.constraints || []).some(isPulleyRope) && !entry.constraints.some(c => Composite.allConstraints(world).includes(c))) continue;
-            actions.push({ tool: 'pulley', args: [...entry.pulleyAction.args] });
+    // A wheel or a rope is played back as the last step that says how it is made: the step that made it (the action
+    // the Pulley tool was given, as it was given: tools/pulley.js keeps it, so playing it back makes the same wheel
+    // and the same rope to the last bit), or a later step that moved the wheel (scene/editing.js moveWheel, no
+    // piece of its own: the wheel where it is now, then the ropes over it along their own lines). It is played at
+    // that step, when all it needs is there. A rope that is gone is passed by: one taken hold of and tied again is
+    // a new rope, a later step (scene/editing.js replaceRope).
+    const said = entry => (entry.wheelMove
+        ? entry.wheelMove.actions
+        : entry.pulleyAction && entry.challengeStroke
+            ? [{ of: (entry.bodies || []).find(isPulleyWheel) || (entry.constraints || []).find(isPulleyRope), action: entry.pulleyAction }]
+            : []);
+    const lastSaid = new Map();
+    state.actionHistory.forEach((entry, i) => said(entry).forEach(s => lastSaid.set(s.of, i)));
+    const ropes = new Set(Composite.allConstraints(world));
+    for (let i = 0; i < state.actionHistory.length; i++) {
+        const entry = state.actionHistory[i];
+        if (entry.wheelMove || (entry.pulleyAction && entry.challengeStroke)) {
+            for (const s of said(entry)) {
+                if (lastSaid.get(s.of) !== i || (s.of && isPulleyRope(s.of) && !ropes.has(s.of))) continue;
+                if (!s.action) throw new Error('A rope whose wheel was moved now runs as no drag would make it: not one the recorder can play back');
+                actions.push({ tool: 'pulley', args: [...s.action.args] });
+            }
             continue;
         }
+        if (!entry.challengeStroke) continue;
         if (entry.laserAction) {
             // A laser shot before Go: its two ends as the pointer gave them (it may have cut no body of its own)
             actions.push({ tool: 'laser', args: [...entry.laserAction.args] });

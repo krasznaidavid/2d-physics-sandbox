@@ -63,11 +63,20 @@ export function makeWheel(x, y, r = WHEEL_R, on = null) {
     wheel.customMeta.pulleyWheel = true;
     if (!loose) return { wheel, pin: null };
     linkCollisionGroups(wheel, on);
-    const pin = Constraint.create({
+    return { wheel, pin: makeWheelPin(wheel, on, x, y) };
+}
+
+// The pin that holds a wheel with its middle at (x, y) on the loose body `on` (not yet in the world)
+export function makeWheelPin(wheel, on, x, y) {
+    return Constraint.create({
         bodyA: wheel, pointA: { x: 0, y: 0 }, bodyB: on, pointB: { x: x - on.position.x, y: y - on.position.y },
         length: 0, stiffness: 1, customMeta: { jointType: 'pin', hidden: true, wheelPin: true }
     });
-    return { wheel, pin };
+}
+
+// The pin a wheel rides on, if it is in the world (null: a fixed wheel, or a loose one nothing holds)
+export function wheelPinOf(wheel) {
+    return Composite.allConstraints(world).find(c => c.bodyA === wheel && !!c.customMeta && !!c.customMeta.wheelPin) || null;
 }
 
 export const isWheel = b => !!b && !!b.customMeta && !!b.customMeta.pulleyWheel;
