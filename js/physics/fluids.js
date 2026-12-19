@@ -5,7 +5,7 @@ import { Body, Composite, world } from '../core/engine.js';
 import { state } from '../core/state.js';
 import { FLAG, has, kindOf } from '../matter/registry.js';
 import { FLUID_HINTS, FLUID_TYPES } from '../matter/tables.js';
-import { addDrops, createDrop } from './drops/index.js';
+import { addDrops, allDrops, createDrop } from './drops/index.js';
 import { eachContact } from './contacts.js';
 import { acidBite, acidGone, acidMeetsAsh, shareSpent, spendAcid, thinAcid, wholeAreaOf } from './acid.js';
 import { acidMeltsIce, materialOf } from './materials.js';
@@ -127,7 +127,7 @@ function soakedYet(drop, b) {
 // Is there a drop of acid or lava in the world? Without one a pass does nothing (soakPair: only those eat, and
 // only acid mixes), and the contacts needn't be gone over: a pile has thousands
 function anyCorrosive() {
-    const all = Composite.allBodies(world);
+    const all = allDrops();
     for (let i = 0; i < all.length; i++) {
         const kind = all[i].customMeta && all[i].customMeta.fluidKind;
         if (kind && FLUID_TYPES[kind] && FLUID_TYPES[kind].corrosion) return true;

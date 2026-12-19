@@ -11,6 +11,7 @@ import { createDrop } from '../physics/drops/index.js';
 import { MATERIALS, applyMaterial } from '../physics/materials.js';
 import { GROUND_HALF, surfaceAt, tunnelHollow, tunnelPieces } from './generate.js';
 import { applySurface, surfaceColor } from './surfaces.js';
+import { countDrops } from '../physics/drops/index.js';
 
 export const GROUND_THICKNESS = GROUND_HALF * 2; // thick enough that fast wheels don't tunnel through
 export const GROUND_EPSILON = 2; // px the stroke may simplify away: hills stay round instead of angular
@@ -166,9 +167,7 @@ function buildSlab(slab) {
 }
 
 function fluidsInWorld() {
-    let n = 0;
-    for (const b of Composite.allBodies(world)) if (b.customMeta && b.customMeta.isFluid && !b.customMeta.consumed) n++;
-    return n;
+    return countDrops(meta => !meta.consumed);
 }
 
 // A thin fixed strip lying on the ground, not filled under: snow along a mountain's peaks, rubber on a

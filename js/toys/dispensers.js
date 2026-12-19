@@ -15,6 +15,7 @@ import { createPrimitiveShape } from '../physics/factories.js';
 import { FLUID_TYPES } from '../physics/fluids.js';
 import { physicsRandom } from '../physics/random.js';
 import { makeDrop } from './holes/matter.js';
+import { countDrops } from '../physics/drops/index.js';
 
 export const DISPENSER_W = 40; // the tank, along the way it pours...
 export const DISPENSER_H = 46; // ...and across
@@ -138,15 +139,11 @@ export function streamOf(b) {
 export function applyDispensers(all) {
     let spawned = null;
     let taps = null;
-    let live = 0;
+    const live = countDrops(meta => meta.dispensed && !meta.consumed);
     for (let i = 0; i < all.length; i++) {
         const meta = all[i].customMeta;
-        if (!meta) continue;
-        if (meta.dispensed) {
-            if (!meta.consumed) live++;
-        } else if (meta.dispenser && !meta.consumed) {
-            (taps || (taps = [])).push(all[i]);
-        }
+        if (!meta || meta.dispensed) continue;
+        if (meta.dispenser && !meta.consumed) (taps || (taps = [])).push(all[i]);
     }
     flowing = NONE;
     if (!taps) return;

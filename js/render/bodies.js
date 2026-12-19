@@ -19,6 +19,7 @@ import { drawCrackFlash, drawMaterialBody, drawStrokeEnds, traceRough } from './
 import { drawDispenser, pourGhosts } from './dispensers.js';
 import { beginBodies, drawsNothing, flushBodies, forgetGone, keepBody } from './bodies-gl.js';
 import { drawBattery, drawFan, drawLamp, drawMagnet } from './workshop.js';
+import { allDrops, isDrop } from '../physics/drops/index.js';
 
 export function drawPhysicsBodies() {
     const bodies = Composite.allBodies(world);
@@ -27,7 +28,7 @@ export function drawPhysicsBodies() {
     if (state.gravityEnabled && !lowGraphics()) {
         for (let i = 0; i < bodies.length; i++) {
             const b = bodies[i];
-            if (b.isStatic || (b.customMeta && (b.customMeta.isJellyNode || b.customMeta.isFluid))) continue;
+            if (b.isStatic || isDrop(b) || (b.customMeta && b.customMeta.isJellyNode)) continue;
             const speed = Math.hypot(b.velocity.x, b.velocity.y);
             let trail = state.trails.get(b.id);
             if (speed > 4.2) {
@@ -80,16 +81,13 @@ export function drawPhysicsBodies() {
         if (meta && meta.scenery) draw(bodies[i], meta, null);
     }
 
-    // Draw each rigid body (fluid droplets are drawn together below)
-    const droplets = [];
+    // Draw each rigid body (the drops are drawn together below, from the drop store)
+    const droplets = allDrops().slice();
     for (let i = 0; i < bodies.length; i++) {
         const b = bodies[i];
         const meta = b.customMeta || {};
         if (meta.isArenaBound || meta.isJellyNode || meta.scenery) continue;
-        if (meta.isFluid && b.circleRadius) {
-            droplets.push(b);
-            continue;
-        }
+        if (isDrop(b)) continue;
         if (drawsNothing(meta)) continue;
         draw(b, meta, stretchNearWell(b, meta));
     }
