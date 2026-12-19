@@ -24,6 +24,7 @@ import { showToast } from '../../ui/toast.js';
 import { TAU, burstSparks } from '../common.js';
 import { TRAIT_NAMES, markWellStart, removeWell } from './core.js';
 import { discOf, horizonOf, powerOf, reachOf } from './size.js';
+import { bodiesAndDrops } from '../../physics/drops/index.js';
 
 // ---- Drifting ----
 const THROW_MAX = 12; // px a step: the fastest the hand can throw a hole
@@ -76,7 +77,7 @@ const isFree = well => !well.anchorBody && !well.held && !hasRail(well);
 const rgbOf = well => (well.mode === 'push' ? '165,243,252' : '196,181,253');
 
 function isInWorld(body) {
-    return !(body.customMeta && body.customMeta.consumed) && Composite.allBodies(world).indexOf(body) >= 0;
+    return !(body.customMeta && body.customMeta.consumed) && bodiesAndDrops().indexOf(body) >= 0;
 }
 
 // ---- Drifting ---------------------------------------------------------------------------------------

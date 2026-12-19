@@ -16,6 +16,7 @@ import { getUserBodyAtPoint } from '../physics/queries.js';
 import { kindOf } from '../matter/registry.js';
 import { burstSparks } from '../toys/common.js';
 import { newRecord, pushRecord, retire, swapBody, workable } from './swap.js';
+import { bodiesAndDrops } from '../physics/drops/index.js';
 
 const KNOCK = 3.5; // px a step: how hard a blow knocks a thing it doesn't break...
 const BOUNCE = 8; // ...rubber
@@ -46,7 +47,7 @@ function knock(b, pt, speed) {
 function breakByFire(b, pt, rec) {
     const inCells = burnsInCells(b);
     if (!inCells && charBlow(b, pt) <= 0) return false;
-    const before = new Set(Composite.allBodies(world));
+    const before = new Set(bodiesAndDrops());
     const joints = Composite.allConstraints(world).filter(c => c.bodyA === b || c.bodyB === b);
     const hot = b.customMeta.burning;
     // (breaking in its cells cracks them through on b itself: kept as they were, for Undo to put b back whole)
@@ -62,7 +63,7 @@ function breakByFire(b, pt, rec) {
     }
     if (!b.customMeta.consumed) return false;
     retire(rec.made, rec.gone, b);
-    for (const x of Composite.allBodies(world)) if (!before.has(x)) rec.made.add(x);
+    for (const x of bodiesAndDrops()) if (!before.has(x)) rec.made.add(x);
     const still = new Set(Composite.allConstraints(world));
     joints.forEach(c => { if (!still.has(c)) retire(rec.madeJoints, rec.lostJoints, c); });
     if (hot) burstSparks(pt.x, pt.y, 14, ['#fde68a', '#fb923c', '#f97316', '#ffffff'], 4);

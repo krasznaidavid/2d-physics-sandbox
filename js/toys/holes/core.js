@@ -32,6 +32,7 @@
 // WeakMap keyed by the hole.
 import { Composite, world } from '../../core/engine.js';
 import { state } from '../../core/state.js';
+import { bodiesAndDrops, isDrop } from '../../physics/drops/index.js';
 
 // trait -> its name in the tool's panel
 export const WELL_TRAITS = {
@@ -234,7 +235,7 @@ export function holesAfterStep() {
         const well = wells[i];
         if (well.fed > 0) well.fed = well.fed > 1 ? well.fed * FED_FADES : 0;
     }
-    if (hooks.afterStep.length > 0) run('afterStep', Composite.allBodies(world));
+    if (hooks.afterStep.length > 0) run('afterStep', bodiesAndDrops());
 }
 
 // A hole ate: the whole body, or (bite) only `area` px² of it, at the point `at`. The body is out of the
@@ -258,8 +259,8 @@ export function noteMeal(well, body, area, at, bite = false, pieces = []) {
         pieces,
         x: at.x,
         y: at.y,
-        material: meta.isFluid ? meta.fluidKind || 'water' : meta.material || 'plain',
-        fluid: !!meta.isFluid,
+        material: isDrop(body) ? meta.fluidKind || 'water' : meta.material || 'plain',
+        fluid: isDrop(body),
         color: meta.color || '#a78bfa'
     });
 }

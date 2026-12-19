@@ -32,6 +32,7 @@ import { MATERIALS, blastHits, detonate, processMaterialEvents } from './materia
 import { emitGas } from './gas.js';
 import { strengthOf } from './solids.js';
 import { noteSnapped, pulleysInWorld, ropeNearestOf, wakeRope } from './pulley-joints.js';
+import { bodiesAndDrops, isDrop } from './drops/index.js';
 
 export const BLAST_REACH = 320; // px: how far a block's wave reaches (where it would no longer move a grain of sand)...
 const STEPS = 15; // ...in this many steps (the time scales as the reach does: E^(1/3))
@@ -198,7 +199,7 @@ const CONTACT = 6; // px from the charge's edge: touching it. Nothing shelters i
 
 function stopsOf(b) {
     const meta = b.customMeta;
-    if (meta.isFluid) return STOPS_DROP;
+    if (isDrop(b)) return STOPS_DROP;
     const s = meta.material !== undefined && STOPS[meta.material] !== undefined ? STOPS[meta.material] : b.isStatic ? STOPS_FIXED : STOPS_PLAIN;
     return Math.min(MOST_STOPPED, (s * thicknessOf(b)) / 12);
 }
@@ -338,7 +339,13 @@ function push(w, b, nx, ny, f) {
     const py = nx;
     let lo = Infinity;
     let hi = -Infinity;
-    const parts = b.parts.length > 1 ? b.parts.slice(1) : [b];
+    // (A particle drop has no outline: it is a circle, as wide as it is round, about its middle)
+    const parts = b.isParticle ? [] : b.parts.length > 1 ? b.parts.slice(1) : [b];
+    if (b.isParticle) {
+        const mid = b.position.x * px + b.position.y * py;
+        lo = mid - b.circleRadius;
+        hi = mid + b.circleRadius;
+    }
     for (const part of parts) {
         for (const v of part.vertices) {
             const s = v.x * px + v.y * py;
@@ -601,7 +608,7 @@ export function stepBlasts() {
     let inRays = 0;
     budget = BUDGET;
     const struck = new Set();
-    const all = Composite.allBodies(world);
+    const all = bodiesAndDrops();
     const going = waves;
     const boom = [];
     waves = [];

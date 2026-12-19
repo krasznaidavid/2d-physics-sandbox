@@ -22,6 +22,7 @@ import { MATERIALS, applyMaterial, heatBody, lightFuseOf } from '../../physics/m
 import { TAU } from '../common.js';
 import { makeChunk, makeDrop } from './matter.js';
 import { horizonOf, lookSizeOf } from './size.js';
+import { addDrops } from '../../physics/drops/index.js';
 
 const QUEUE_MAX = 300; // things waiting at one white hole; what is eaten while it is full is gone for good
 const POUR_PER_STEP = 4; // things a white hole lets out a step, at most
@@ -305,7 +306,7 @@ function pour(well, q, bodies) {
         q.head = 0;
     }
     if (out === 0) return;
-    worldAdd(born);
+    addDrops(born);
     born.length = 0;
     q.flashAt = performance.now() / 1000;
     if (q.flashAt * 1000 - lastSoundAt > POUR_SOUND_MS) {

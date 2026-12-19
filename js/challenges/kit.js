@@ -4,7 +4,8 @@ import { Bodies, Body, Constraint, REALISTIC_DENSITY } from '../core/engine.js';
 import { state } from '../core/state.js';
 import { recordPoseSnapshot } from '../physics/body-utils.js';
 import { createPrimitiveShape, createStrokeRigidBody } from '../physics/factories.js';
-import { FLUID_TYPES, makeFluidDrop } from '../physics/fluids.js';
+import { FLUID_TYPES } from '../physics/fluids.js';
+import { createDrop } from '../physics/drops/index.js';
 import { MATERIALS, applyMaterial } from '../physics/materials.js';
 import { surfaceAt } from '../terrain/generate.js';
 import { terrainStretch } from '../terrain/stretch.js';
@@ -111,7 +112,7 @@ export function kit(P) {
             for (let y = y1 - r; y >= y0 + r; y -= rise, row++) {
                 for (let x = x0 + r + (packed && row % 2 ? step / 2 : 0); x <= x1 - r; x += step) {
                     const c = P(x, y);
-                    drops.push(makeFluidDrop(c.x, c.y, kind, r, 0.12));
+                    drops.push(createDrop(c.x, c.y, kind, r, 0.12));
                 }
             }
             return drops;

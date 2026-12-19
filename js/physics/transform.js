@@ -14,6 +14,7 @@ import { isPulley, jointAllIn } from './joint-bodies.js';
 import { remeasureRopes, turnRopeEnds } from './pulley-joints.js';
 import { normalizeJellyPerimeter } from './jelly.js';
 import { setShape } from './etch-shape.js';
+import { isDrop } from './drops/index.js';
 
 // The joints from one of these bodies to a point in the world, with the name of their world end. A pulley's rope
 // takes its fixed ties along only when all it is tied to and threaded over is among them (pulleyMoves).
@@ -174,7 +175,7 @@ export function scaleBodies(bodies, pivot, k) {
     for (const b of bodies) {
         Body.setPosition(b, about(b.position));
         const meta = b.customMeta || {};
-        if (!meta.isFluid) {
+        if (!isDrop(b)) {
             scaleBody(b, k);
             scaleCarLook(meta.carLook, k);
         }
@@ -205,7 +206,7 @@ const MIN_SIZE = 6;
 export function scaleLimits(bodies, frameW, frameH, worldW, worldH) {
     let least = 0;
     for (const b of bodies) {
-        if (b.customMeta && b.customMeta.isFluid) continue;
+        if (isDrop(b)) continue;
         const size = Math.min(b.bounds.max.x - b.bounds.min.x, b.bounds.max.y - b.bounds.min.y);
         if (size > 0) least = Math.max(least, MIN_SIZE / size);
     }
@@ -248,7 +249,7 @@ const pointsAlongX = meta => !!meta && !!(meta.dispenser || meta.fan);
 function flipBody(b, px) {
     const at = { x: 2 * px - b.position.x, y: b.position.y };
     const angle = pointsAlongX(b.customMeta) ? Math.PI - b.angle : -b.angle;
-    if (b.circleRadius || (b.customMeta && b.customMeta.isFluid)) {
+    if (b.circleRadius || isDrop(b)) {
         // Round: the same shape, turned the other way
         Body.setPosition(b, at);
         Body.setAngle(b, angle);

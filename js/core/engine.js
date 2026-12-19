@@ -3,6 +3,7 @@
 // as Matter.js 0.19 made them, which the game was first built on, under the same names.
 import { box2dAdded, box2dCleared, box2dRemoved, compat, startBox2D } from '../physics/box2d/compat.js';
 import { createEngine } from '../physics/model/world.js';
+import { addParticles, clearParticles, particlesOn, removeParticles } from '../physics/drops/particles.js';
 
 export const { Engine, Bodies, Body, Composite, Constraint, Vector } = compat;
 export { setNextId } from '../physics/model/ids.js';
@@ -60,7 +61,19 @@ export function worldGenerators() {
     return generators;
 }
 
+// A list holding particle drops' handles (physics/drops/particles.js, unless ?liquid=bodies): those go to the
+// liquid, the rest to the world. (Without particles the list goes through untouched.)
+function parted(things, into) {
+    if (!particlesOn || !Array.isArray(things)) return things && things.isParticle ? (into([things]), []) : things;
+    let any = false;
+    for (let i = 0; i < things.length && !any; i++) any = !!(things[i] && things[i].isParticle);
+    if (!any) return things;
+    into(things.filter(t => t && t.isParticle));
+    return things.filter(t => !(t && t.isParticle));
+}
+
 export function worldAdd(things) {
+    things = parted(things, addParticles);
     Composite.add(world, things);
     box2dAdded(things);
     noteSources(things, true);
@@ -68,6 +81,7 @@ export function worldAdd(things) {
 }
 
 export function worldRemove(things) {
+    things = parted(things, removeParticles);
     Composite.remove(world, things);
     box2dRemoved(things);
     noteSources(things, false);
@@ -84,6 +98,7 @@ export function worldReordered() {
 // Takes everything out
 export function worldClear() {
     Composite.clear(world, false);
+    clearParticles();
     sources.clear();
     generators.clear();
     box2dCleared();

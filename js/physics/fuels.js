@@ -38,7 +38,8 @@ import { acidOnGrain } from './acid.js';
 import { bodyTime, wakeBody } from './body-utils.js';
 import { leaveAsh, setCinderMaker, setMelter } from './burning.js';
 import { centroidOf } from './fracture.js';
-import { checkMixFunctions, makeFluidDrop } from './fluids.js';
+import { checkMixFunctions } from './fluids.js';
+import { addDrops, createDrop, dragDrop, pushDrop, setDropVelocity } from './drops/index.js';
 import { addDrag, addForce } from './forces.js';
 import { burnsInCells, burningCellsAlong, fuelLeftPx, surfaceHeat } from './grid.js';
 import { DT, boxGap, lastFireCells, upward } from './heat.js';
@@ -336,8 +337,8 @@ function stick(d, o, contact) {
     ny /= len;
     const g = engine.gravity;
     const pull = d.mass * Math.hypot(g.x, g.y) * g.scale * STICK;
-    addForce(d, nx * pull, ny * pull);
-    addDrag(d, TAR_HOLD);
+    pushDrop(d, nx * pull, ny * pull);
+    dragDrop(d, TAR_HOLD);
     if (o.isStatic) return;
     addForce(o, -nx * pull, -ny * pull);
     addDrag(o, 1 - Math.min(0.1, (TAR_DRAG * d.mass) / o.mass));
@@ -421,7 +422,7 @@ function step(all, tick, upNow) {
 
 function flushFresh() {
     if (fresh.length === 0) return;
-    worldAdd(fresh.slice());
+    addDrops(fresh.slice());
     fresh.length = 0;
 }
 
@@ -447,8 +448,11 @@ function spreadFromBurning(n) {
                 const o = drops[j];
                 const along = (o.position.x - x) * ux + (o.position.y - y) * uy;
                 const across = Math.abs((o.position.x - x) * uy - (o.position.y - y) * ux);
-                if (!(along > 0.5 * r && along < 2.4 * r && across < r)) return;
-                coverAt[i] = 1;
+                // (Particle oil lets sand sink through it to the bottom: there oil soaked with sand soaks the oil over
+                // it as well, so sand poured in still smothers the pool. A body drop of oil holds sand up, on top.)
+                const reach = b.isParticle ? Math.abs(along) : along;
+                if (!(reach > 0.5 * r && reach < 2.4 * r && across < r)) return;
+                if (along > 0) coverAt[i] = 1;
                 const om = o.customMeta;
                 if (seal && om.fluidKind === 'oil' && om.wet - SEALS > WET && om.wet - SEALS > (meta.wet || 0)) meta.wet = om.wet - SEALS;
             });
@@ -651,7 +655,7 @@ function erupt(b, burst, crowd) {
     const uy = u ? (u.vertical ? u.up : 0) : 0;
     const lift = u ? ERUPT_UP + ERUPT_MORE * rush * (0.4 + 0.6 * physicsRandom()) : 0;
     const out = ERUPT_OUT * (u ? 0.3 + 0.7 * rush : 1) * (0.3 + 0.7 * physicsRandom());
-    Body.setVelocity(b, { x: b.velocity.x + ux * lift + ox * out, y: b.velocity.y + uy * lift + oy * out });
+    setDropVelocity(b, b.velocity.x + ux * lift + ox * out, b.velocity.y + uy * lift + oy * out);
 }
 
 function burnDrop(b, meta, fuel, i) {
@@ -725,7 +729,7 @@ function makeCinder(x, y, r, vx, vy, heat, burn = 0) {
     if (cindersNow >= CINDER_CAP) return null;
     cindersNow++;
     const fuel = FUELS[CINDER];
-    const d = makeFluidDrop(x, y, CINDER, r);
+    const d = createDrop(x, y, CINDER, r);
     const m = d.customMeta;
     m.derived = true;
     m.wasConsumed = true;
@@ -820,7 +824,7 @@ function throwOil(oil, k) {
     const uy = u.vertical ? u.up : 0;
     const lift = SPIT_UP * (1 + physicsRandom()) * k;
     const side = (physicsRandom() - 0.5) * SPIT_SIDE * k;
-    Body.setVelocity(oil, { x: oil.velocity.x + ux * lift - uy * side, y: oil.velocity.y + uy * lift + ux * side });
+    setDropVelocity(oil, oil.velocity.x + ux * lift - uy * side, oil.velocity.y + uy * lift + ux * side);
     wakeBody(oil);
     const meta = oil.customMeta;
     if (meta.burning) meta.flare = FLARE;
@@ -1032,7 +1036,7 @@ function tarDrop(b, inside, from) {
         x = b.position.x + dx * reach + (physicsRandom() - 0.5) * w * Math.abs(dy) * 0.6;
         y = b.position.y + dy * reach + (physicsRandom() - 0.5) * h * Math.abs(dx) * 0.6;
     }
-    const d = makeFluidDrop(x, y, TAR, TAR_R);
+    const d = createDrop(x, y, TAR, TAR_R);
     const m = d.customMeta;
     m.derived = true;
     m.wasConsumed = true;

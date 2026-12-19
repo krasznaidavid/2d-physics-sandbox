@@ -80,7 +80,8 @@ static void *alloc(u32 bytes) {
 #define CIRCLE 1
 
 static i32 maxDrops, n, steps, iterations;
-static f32 width, height, gravity, pressure, maxPressure, damping, tensionPressure, tensionNormal, powderStrength;
+static f32 airDrag;  // the share of its speed a drop loses to the air each step (the game's frictionAir); 0 in the lab
+static f32 width, height, gravity, gravityX, pressure, maxPressure, damping, tensionPressure, tensionNormal, powderStrength;
 static f32 D, inv, ox, oy;
 static i32 cols, rows, cells;
 
@@ -102,6 +103,9 @@ static f32 limitSpeed = 1.0f;    // share of the correction that becomes speed (
 static i32 *cellStart, *cursor, *cellOf, *sCell, *dropId, *sDropId;
 static i32 nextId;
 static f32 *x, *y, *vx, *vy, *sx, *sy, *svx, *svy, *sp, *ssp, *weight, *accum, *ax, *ay;
+static f32 *om, *som;     // each drop's spin, radians a step (only grains spin: they roll on what they touch)
+static f32 *clk, *sclk;   // each drop's clock: the part of a step it lives through (slowed time near a hole), 1 elsewhere
+static i32 anyClock;      // some drop's clock isn't 1 (lq_set 18, from the game)
 static u8 *kind, *skind;
 
 static i32 capC, contacts, overflow;
@@ -115,6 +119,27 @@ static i32 hits;
 static i32 K;
 static f32 kMass[MAXK], kInvMass[MAXK], kViscous[MAXK], share[MAXK * MAXK], pairViscous[MAXK * MAXK];
 static u8 kTensile[MAXK], kPowder[MAXK], kNoPressure[MAXK];
+static f32 kSticks[MAXK]; // how hard a kind holds to the shapes it touches (lq_set_sticks): 0 for most
+// Grains (lq_set_grain): a kind that is grains rests a grain's width from other grains and from shapes, and holds to
+// them by friction, rather than being pushed by the liquid's pressure
+static u8 kGrain[MAXK];
+static f32 kGrainR[MAXK], kGrainMu[MAXK], kGrainRoll[MAXK];
+static f32 kAir[MAXK];   // a kind's own air drag (lq_set_air: ash drifts), or below 0 for the liquid's (airDrag)
+static f32 *lamN, *lamT, *lamR, *blamN, *blamT, *blamR;   // a sub-step's impulses so far, contact by contact (grains)
+static f32 *gnx, *gny, *ggap, *bgap;     // a grain contact's normal and gap where the grains are now
+static i32 *gList, *gbList;             // the grain contacts that may touch in this step (pairs, shapes)
+static i32 grainIterations = 4;   // Gauss-Seidel passes over the grains' contacts a step
+static i32 grainSub = 2;       // a grain's steps in each of the liquid's sub-steps (it meets impacts in finer steps)
+static i32 grainSplit = 1;     // an overlap is undone by moving the grains, not by speed that stays with them
+static f32 grainWarm = 1.0f;   // share of last sub-step's impulse a grain contact starts from (warm starting)
+// Each grain contact's impulse at the end of a sub-step, kept for the next by the drops' ids (a pair: the lower id,
+// the higher, and the impulse on the higher one's drop; a grain on a shape: its id, -1 - the shape, the impulse on
+// the drop). Two hash tables, the last sub-step's and this one's; a slot counts only if its stamp is the table's.
+static i32 wsSize, wsGen = 1, wsCur = 0;
+static i32 *wsKa[2], *wsKb[2], *wsStamp[2];
+static f32 *wsPx[2], *wsPy[2];
+static i32 *bshape;
+#define GRAIN_BETA 0.3f      // share of an overlap between grains undone a sub-step
 
 // Bodies: the pose the last step ended at (0) and this step's (1), speeds, mass, and the impulses given to them
 static i32 bodies;
@@ -142,7 +167,7 @@ static void setShapesEmpty(void);
 EXPORT(lq_init)
 void lq_init(i32 max, f32 w, f32 h, f32 r, f32 g, i32 iters, f32 press, f32 maxPress, f32 damp, f32 tensP, f32 tensN, f32 powder) {
     heapTop = (u32)&__heap_base;
-    maxDrops = max; width = w; height = h; gravity = g; iterations = iters;
+    maxDrops = max; width = w; height = h; gravity = g; gravityX = 0; airDrag = 0; anyClock = 0; iterations = iters;
     pressure = press; maxPressure = maxPress; damping = damp; tensionPressure = tensP; tensionNormal = tensN; powderStrength = powder;
     D = r * 2; inv = 1 / D;
     n = 0; steps = 0; contacts = 0; bodyContacts = 0; overflow = 0; hits = 0; bodies = 0;
@@ -156,18 +181,30 @@ void lq_init(i32 max, f32 w, f32 h, f32 r, f32 g, i32 iters, f32 press, f32 maxP
     x = NEW(f32, max); y = NEW(f32, max); vx = NEW(f32, max); vy = NEW(f32, max); sp = NEW(f32, max);
     sx = NEW(f32, max); sy = NEW(f32, max); svx = NEW(f32, max); svy = NEW(f32, max); ssp = NEW(f32, max);
     kind = NEW(u8, max); skind = NEW(u8, max);
+    clk = NEW(f32, max); sclk = NEW(f32, max); om = NEW(f32, max); som = NEW(f32, max);
     cellOf = NEW(i32, max); sCell = NEW(i32, max);
     dropId = NEW(i32, max); sDropId = NEW(i32, max); nextId = 0;
     weight = NEW(f32, max); accum = NEW(f32, max); ax = NEW(f32, max); ay = NEW(f32, max);
     capC = max * 12;
     ca = NEW(i32, capC); cb = NEW(i32, capC); cw = NEW(f32, capC); cnx = NEW(f32, capC); cny = NEW(f32, capC);
+    lamN = NEW(f32, capC); lamT = NEW(f32, capC); lamR = NEW(f32, capC);
+    gnx = NEW(f32, capC); gny = NEW(f32, capC); ggap = NEW(f32, capC); gList = NEW(i32, capC);
     capB = max * 4;
     bi = NEW(i32, capB); bbody = NEW(i32, capB); bw = NEW(f32, capB); bnx = NEW(f32, capB); bny = NEW(f32, capB);
+    blamN = NEW(f32, capB); blamT = NEW(f32, capB); blamR = NEW(f32, capB); bgap = NEW(f32, capB); gbList = NEW(i32, capB); bshape = NEW(i32, capB);
+    wsSize = 1024;
+    while (wsSize < max * 4) wsSize *= 2;
+    for (i32 t = 0; t < 2; t++) {
+        wsKa[t] = NEW(i32, wsSize); wsKb[t] = NEW(i32, wsSize); wsStamp[t] = NEW(i32, wsSize);
+        wsPx[t] = NEW(f32, wsSize); wsPy[t] = NEW(f32, wsSize);
+    }
+    wsGen = 1; wsCur = 0;
     gox = ox; goy = oy;
     gcols = (i32)ceilf_((w - gox * 2) / SHAPE_CELL);
     grows = (i32)ceilf_((h - goy + D * 4) / SHAPE_CELL);
     gStart = NEW(i32, gcols * grows + 1); gFill = NEW(i32, gcols * grows + 1);
     K = 0;
+    for (i32 k = 0; k < MAXK; k++) { kGrain[k] = 0; kGrainR[k] = 0; kGrainMu[k] = 0; kGrainRoll[k] = 0; kAir[k] = -1; kSticks[k] = 0; }
     shapeMark = heapTop;
     setShapesEmpty();
 }
@@ -192,12 +229,54 @@ void lq_set(i32 which, f32 v) {
         case 12: limitWeight = v; break;
         case 13: limitRelax = v; break;
         case 14: limitSpeed = v; break;
+        case 15: gravityX = v; break;   // (the game's gravity can point any way: 15 across, 16 down)
+        case 16: gravity = v; break;
+        case 17: airDrag = v; break;
+        case 18: anyClock = v != 0; break;
+        case 19: grainIterations = (i32)v; break;
+        case 20: grainWarm = v; break;
+        case 21: grainSplit = v != 0; break;
+        case 22: grainSub = (i32)v; break;
         default: break;
     }
     for (i32 k = 0; k < K; k++) kInvMass[k] = 1 / (kMass[k] * dropMass);
 }
 
-// A kind of drop: index k (in order from 0), its mass, viscosity, and whether it beads (tensile) or is a grain
+// A sticky kind (tar): it is slowed to the speed of a shape it touches as a drop of viscosity `sticks` would be,
+// however thick it is between its own drops (viscosity near 1 there passes speeds back and forth until they blow up)
+EXPORT(lq_set_sticks)
+void lq_set_sticks(i32 k, f32 sticks) {
+    if (k < 0 || k >= MAXK) return;
+    kSticks[k] = sticks;
+}
+
+// A kind of grains: each rests `radius` px from the centre of a grain it touches (the sum of their two) and from a
+// shape's surface, and slides on them only past `friction` times how hard they press. After lq_set_kind.
+EXPORT(lq_set_grain)
+void lq_set_grain(i32 k, f32 radius, f32 friction) {
+    if (k < 0 || k >= MAXK) return;
+    kGrain[k] = radius > 0 ? 1 : 0;
+    kGrainR[k] = radius; kGrainMu[k] = friction;
+    if (kGrain[k]) kNoPressure[k] = 1;
+}
+
+// A kind of grains' own air drag, the share of its speed and spin it loses a step (the game's frictionAir), in
+// place of the liquid's. After lq_set_grain.
+EXPORT(lq_set_air)
+void lq_set_air(i32 k, f32 air) {
+    if (k < 0 || k >= MAXK) return;
+    kAir[k] = air;
+}
+
+// How hard a kind of grains resists rolling: the most turning a contact takes from it is `roll` times its radius
+// times how hard it presses (Box2D's rolling resistance, which the game's body grains had)
+EXPORT(lq_set_grain_roll)
+void lq_set_grain_roll(i32 k, f32 roll) {
+    if (k < 0 || k >= MAXK) return;
+    kGrainRoll[k] = roll;
+}
+
+// A kind of drop: index k (in order from 0), its mass, viscosity, and whether it beads (tensile) or is a powder
 EXPORT(lq_set_kind)
 void lq_set_kind(i32 k, f32 mass, f32 viscous, i32 tensile, i32 powder) {
     if (k < 0 || k >= MAXK) return;
@@ -394,12 +473,24 @@ EXPORT(lq_add)
 i32 lq_add(f32 px, f32 py, f32 pvx, f32 pvy, i32 k) {
     if (n >= maxDrops) return -1;
     i32 i = n++;
-    x[i] = px; y[i] = py; vx[i] = pvx; vy[i] = pvy; kind[i] = (u8)k; sp[i] = 0; dropId[i] = nextId++;
+    x[i] = px; y[i] = py; vx[i] = pvx; vy[i] = pvy; kind[i] = (u8)k; sp[i] = 0; clk[i] = 1; om[i] = 0; dropId[i] = nextId++;
     return dropId[i];
 }
 
 EXPORT(lq_clear)
-void lq_clear(void) { n = 0; steps = 0; nextId = 0; }
+void lq_clear(void) { n = 0; steps = 0; nextId = 0; wsGen += 2; }   // (ids start again: no impulse carries over)
+
+// Takes away the drop at index i (its place in the arrays now): the last drop takes its place
+EXPORT(lq_remove_at)
+void lq_remove_at(i32 i) {
+    if (i < 0 || i >= n) return;
+    i32 m = --n;
+    x[i] = x[m]; y[i] = y[m]; vx[i] = vx[m]; vy[i] = vy[m]; sp[i] = sp[m]; kind[i] = kind[m]; clk[i] = clk[m]; om[i] = om[m]; dropId[i] = dropId[m];
+}
+
+// The next id lq_add gives (the game numbers its drops' objects by id), and setting it (a reload of saved drops)
+EXPORT(lq_next_id)
+i32 lq_next_id(void) { return nextId; }
 
 // ---- A step's parts ---------------------------------------------------------------------------------------------
 
@@ -417,12 +508,12 @@ void lq_sort(void) {
     for (i32 c = 0; c <= cells; c++) cursor[c] = cellStart[c];
     for (i32 i = 0; i < n; i++) {
         i32 c = cellOf[i], k = cursor[c]++;
-        sx[k] = x[i]; sy[k] = y[i]; svx[k] = vx[i]; svy[k] = vy[i]; ssp[k] = sp[i]; skind[k] = kind[i]; sCell[k] = c;
+        sx[k] = x[i]; sy[k] = y[i]; svx[k] = vx[i]; svy[k] = vy[i]; ssp[k] = sp[i]; skind[k] = kind[i]; sclk[k] = clk[i]; som[k] = om[i]; sCell[k] = c;
         sDropId[k] = dropId[i];
     }
     f32 *t;
     t = x; x = sx; sx = t;   t = y; y = sy; sy = t;   t = vx; vx = svx; svx = t;   t = vy; vy = svy; svy = t;
-    t = sp; sp = ssp; ssp = t;
+    t = sp; sp = ssp; ssp = t;   t = clk; clk = sclk; sclk = t;   t = om; om = som; som = t;
     u8 *tk = kind; kind = skind; skind = tk;
     i32 *tc = cellOf; cellOf = sCell; sCell = tc;
     tc = dropId; dropId = sDropId; sDropId = tc;
@@ -508,7 +599,7 @@ void lq_find_shape_contacts(void) {
                     }
                 }
                 if (m >= capB) continue;
-                bi[m] = i; bbody[m] = sBody[p]; bw[m] = minf(1 - d * inv, 2); bnx[m] = -nx; bny[m] = -ny;
+                bi[m] = i; bbody[m] = sBody[p]; bshape[m] = p; bw[m] = minf(1 - d * inv, 2); bnx[m] = -nx; bny[m] = -ny;
                 m++;
             }
         }
@@ -541,15 +632,249 @@ static void pushBody(i32 b, f32 jx, f32 jy, f32 px, f32 py) {
     bVx[b] += bInvM[b] * jx; bVy[b] += bInvM[b] * jy; bAng[b] += bInvI[b] * turn;
 }
 
+// Grains: each pair of grains touching, and each grain touching a shape, is a contact that keeps them a grain's width
+// apart and lets them slide on each other only past friction times how hard they press (Coulomb's). Gauss-Seidel
+// passes over the sub-step's contacts, each with its impulses so far (normal at least 0, sliding within friction of
+// it), so a heap's weight reaches the floor. A body takes the other side of every push, its turning counted.
+static u32 wsHash(i32 a, i32 b) { return ((u32)a * 73856093u ^ (u32)b * 19349663u) & (u32)(wsSize - 1); }
+
+// Last sub-step's impulse for the contact keyed (a, b): 1 and (px, py) if it had one
+static i32 wsFind(i32 a, i32 b, f32 *px, f32 *py) {
+    const i32 t = wsCur ^ 1, stamp = wsGen - 1;
+    u32 h = wsHash(a, b);
+    for (i32 k = 0; k < 16; k++, h = (h + 1) & (u32)(wsSize - 1)) {
+        if (wsStamp[t][h] != stamp) return 0;
+        if (wsKa[t][h] == a && wsKb[t][h] == b) { *px = wsPx[t][h]; *py = wsPy[t][h]; return 1; }
+    }
+    return 0;
+}
+
+static void wsKeep(i32 a, i32 b, f32 px, f32 py) {
+    const i32 t = wsCur, stamp = wsGen;
+    u32 h = wsHash(a, b);
+    for (i32 k = 0; k < 16; k++, h = (h + 1) & (u32)(wsSize - 1)) {
+        if (wsStamp[t][h] == stamp && !(wsKa[t][h] == a && wsKb[t][h] == b)) continue;
+        wsStamp[t][h] = stamp; wsKa[t][h] = a; wsKb[t][h] = b; wsPx[t][h] = px; wsPy[t][h] = py;
+        return;
+    }
+}
+
+static f32 clampf(f32 v, f32 most) { return v > most ? most : v < -most ? -most : v; }
+
+static void grainStep(f32 dt) {
+    const i32 C = contacts, B = bodyContacts;
+    const f32 invDt = 1 / dt;
+    // Where the grains are now: each pair's normal and gap, and each grain's gap to a shape (moved along its normal
+    // by how far the grain has come since the sub-step began: ax, ay)
+    // Only those that may touch in this step go on: closer than they can close in it (at twice their speeds now,
+    // and a pixel), as Box2D keeps only contacts within its speculative distance. A grain's neighbours within the
+    // liquid's reach (a drop's diameter) are mostly not touching it.
+    i32 G = 0, GB = 0;
+    for (i32 c = 0; c < C; c++) {
+        i32 a = ca[c], b = cb[c], ka = kind[a], kb = kind[b];
+        if (!kGrain[ka] || !kGrain[kb]) continue;
+        f32 dx = x[b] - x[a], dy = y[b] - y[a], d = sqrtf_(dx * dx + dy * dy);
+        f32 gap = d - (kGrainR[ka] + kGrainR[kb]);
+        f32 reach = 2 * dt * (sqrtf_(vx[a] * vx[a] + vy[a] * vy[a]) + sqrtf_(vx[b] * vx[b] + vy[b] * vy[b])) + 1;
+        if (gap > reach) continue;
+        if (d > 1e-6f) { gnx[c] = dx / d; gny[c] = dy / d; } else { gnx[c] = cnx[c]; gny[c] = cny[c]; }
+        ggap[c] = gap;
+        gList[G++] = c;
+    }
+    for (i32 c = 0; c < B; c++) {
+        i32 a = bi[c], k = kind[a];
+        if (!kGrain[k]) continue;
+        f32 gap = (1 - bw[c]) * D - kGrainR[k] - ((x[a] - ax[a]) * bnx[c] + (y[a] - ay[a]) * bny[c]);
+        // (and the body's speed, up to a drop's diameter a step)
+        if (gap > 2 * dt * (sqrtf_(vx[a] * vx[a] + vy[a] * vy[a]) + D) + 1) continue;
+        bgap[c] = gap;
+        gbList[GB++] = c;
+    }
+    // (the air slows a grain's spin as it slows its speed: Box2D's angular damping, which body grains had)
+    for (i32 i = 0; i < n; i++) {
+        u8 k = kind[i];
+        if (!kGrain[k]) continue;
+        f32 air = kAir[k] >= 0 ? kAir[k] : airDrag;
+        if (air > 0) om[i] *= 1 - air * dt;
+    }
+    // A grain is a disc: 1 / its turning inertia is 2 / (mass r²). Sliding at a contact is the two surfaces' speeds
+    // there, spin included, so friction can be met by rolling; rolling is held only by the rolling resistance.
+    // Warm starting: each contact begins with the impulse it ended last sub-step with (within friction of it).
+    for (i32 q = 0; q < G; q++) {
+        i32 c = gList[q];
+        lamN[c] = 0; lamT[c] = 0; lamR[c] = 0;
+        i32 a = ca[c], b = cb[c], ka = kind[a], kb = kind[b];
+        if (grainWarm <= 0) continue;
+        i32 ia_ = dropId[a], ib_ = dropId[b];
+        f32 px, py;
+        if (!wsFind(ia_ < ib_ ? ia_ : ib_, ia_ < ib_ ? ib_ : ia_, &px, &py)) continue;
+        if (ia_ > ib_) { px = -px; py = -py; }   // (now the impulse on b)
+        f32 nx = gnx[c], ny = gny[c], tx = -ny, ty = nx, ra = kGrainR[ka], rb = kGrainR[kb];
+        f32 l = maxf((px * nx + py * ny) * grainWarm, 0);
+        f32 lt = clampf((px * tx + py * ty) * grainWarm, 0.5f * (kGrainMu[ka] + kGrainMu[kb]) * l);
+        lamN[c] = l; lamT[c] = lt;
+        f32 jx = l * nx + lt * tx, jy = l * ny + lt * ty, ia = kInvMass[ka], ib = kInvMass[kb];
+        vx[a] -= jx * ia; vy[a] -= jy * ia; vx[b] += jx * ib; vy[b] += jy * ib;
+        om[a] -= 2 * ia * lt / ra; om[b] -= 2 * ib * lt / rb;
+    }
+    for (i32 q = 0; q < GB; q++) {
+        i32 c = gbList[q];
+        blamN[c] = 0; blamT[c] = 0; blamR[c] = 0;
+        i32 a = bi[c], k = kind[a];
+        if (grainWarm <= 0) continue;
+        f32 px, py;
+        if (!wsFind(dropId[a], -1 - bshape[c], &px, &py)) continue;
+        f32 nx = -bnx[c], ny = -bny[c], tx = -ny, ty = nx, ra = kGrainR[k];
+        f32 l = maxf((px * nx + py * ny) * grainWarm, 0), lt = clampf((px * tx + py * ty) * grainWarm, kGrainMu[k] * l);
+        blamN[c] = l; blamT[c] = lt;
+        f32 jx = l * nx + lt * tx, jy = l * ny + lt * ty, ia = kInvMass[k];
+        vx[a] += jx * ia; vy[a] += jy * ia; om[a] -= 2 * ia * lt / ra;
+        pushBody(bbody[c], -jx, -jy, x[a] - ra * nx, y[a] - ra * ny);
+    }
+    for (i32 it = 0; it < grainIterations; it++) {
+        for (i32 q = 0; q < G; q++) {
+            i32 c = gList[q], a = ca[c], b = cb[c], ka = kind[a], kb = kind[b];
+            f32 ra = kGrainR[ka], rb = kGrainR[kb];
+            f32 nx = gnx[c], ny = gny[c], gap = ggap[c];
+            // (the speed they may close at: up to the gap in a sub-step, or apart by a share of an overlap)
+            f32 want = gap < 0 ? (grainSplit ? 0 : -GRAIN_BETA * gap * invDt) : -gap * invDt;
+            f32 ia = kInvMass[ka], ib = kInvMass[kb], m = 1 / (ia + ib);
+            f32 vn = (vx[b] - vx[a]) * nx + (vy[b] - vy[a]) * ny;
+            f32 old = lamN[c], l = maxf(old + (want - vn) * m, 0), dl = l - old;
+            lamN[c] = l;
+            vx[a] -= dl * ia * nx; vy[a] -= dl * ia * ny; vx[b] += dl * ib * nx; vy[b] += dl * ib * ny;
+            // Sliding: the surfaces' speeds at the contact, a's at ra along n, b's at rb back along it
+            f32 tx = -ny, ty = nx;
+            f32 vt = (vx[b] - vx[a]) * tx + (vy[b] - vy[a]) * ty - om[a] * ra - om[b] * rb;
+            f32 most = 0.5f * (kGrainMu[ka] + kGrainMu[kb]) * l;
+            old = lamT[c];
+            f32 lt = clampf(old - vt / (3 * (ia + ib)), most);
+            dl = lt - old;
+            lamT[c] = lt;
+            vx[a] -= dl * ia * tx; vy[a] -= dl * ia * ty; vx[b] += dl * ib * tx; vy[b] += dl * ib * ty;
+            om[a] -= 2 * ia * dl / ra; om[b] -= 2 * ib * dl / rb;
+            // Rolling resistance: on their spins against each other
+            f32 roll = 0.5f * (kGrainRoll[ka] + kGrainRoll[kb]);
+            if (roll > 0) {
+                f32 iia = 2 * ia / (ra * ra), iib = 2 * ib / (rb * rb);
+                old = lamR[c];
+                f32 lr = clampf(old - (om[b] - om[a]) / (iia + iib), roll * 0.5f * (ra + rb) * l);
+                dl = lr - old;
+                lamR[c] = lr;
+                om[a] -= dl * iia; om[b] += dl * iib;
+            }
+        }
+        for (i32 q = 0; q < GB; q++) {
+            i32 c = gbList[q], a = bi[c], body = bbody[c], k = kind[a];
+            f32 ra = kGrainR[k];
+            f32 nx = -bnx[c], ny = -bny[c], gap = bgap[c];   // (n: out of the shape)
+            f32 want = gap < 0 ? (grainSplit ? 0 : -GRAIN_BETA * gap * invDt) : -gap * invDt;
+            f32 ia = kInvMass[k], ux, uy, px = x[a] - ra * nx, py = y[a] - ra * ny;
+            surfaceSpeed(body, px, py, &ux, &uy);
+            f32 vn = (vx[a] - ux) * nx + (vy[a] - uy) * ny;
+            f32 old = blamN[c], l = maxf(old + (want - vn) / invEffective(body, ia, px, py, nx, ny), 0), dl = l - old;
+            blamN[c] = l;
+            vx[a] += dl * ia * nx; vy[a] += dl * ia * ny;
+            pushBody(body, -dl * nx, -dl * ny, px, py);
+            f32 tx = -ny, ty = nx;
+            surfaceSpeed(body, px, py, &ux, &uy);
+            f32 vt = (vx[a] - ux) * tx + (vy[a] - uy) * ty - om[a] * ra, most = kGrainMu[k] * l;
+            old = blamT[c];
+            f32 lt = clampf(old - vt / (invEffective(body, ia, px, py, tx, ty) + 2 * ia), most);
+            dl = lt - old;
+            blamT[c] = lt;
+            vx[a] += dl * ia * tx; vy[a] += dl * ia * ty; om[a] -= 2 * ia * dl / ra;
+            pushBody(body, -dl * tx, -dl * ty, px, py);
+            if (kGrainRoll[k] > 0) {
+                f32 iia = 2 * ia / (ra * ra), iib = body >= 0 && body < bodies ? bInvI[body] : 0;
+                f32 wb = body >= 0 && body < bodies ? bAng[body] : 0;
+                old = blamR[c];
+                f32 lr = clampf(old - (om[a] - wb) / (iia + iib), kGrainRoll[k] * ra * l);
+                dl = lr - old;
+                blamR[c] = lr;
+                om[a] += dl * iia;
+                if (iib > 0) { bAng[body] -= dl * iib; bImpulse[body * 3 + 2] -= dl; }
+            }
+        }
+    }
+    // Overlaps: the grains moved apart by a share of them, sharing it by their masses, with no speed (split impulses)
+    if (grainSplit) {
+        for (i32 q = 0; q < G; q++) {
+            i32 c = gList[q], a = ca[c], b = cb[c], ka = kind[a], kb = kind[b];
+            f32 gap = ggap[c];
+            if (gap >= 0) continue;
+            f32 ia = kInvMass[ka], ib = kInvMass[kb], k = -GRAIN_BETA * gap / (ia + ib);
+            x[a] -= k * ia * gnx[c]; y[a] -= k * ia * gny[c]; x[b] += k * ib * gnx[c]; y[b] += k * ib * gny[c];
+        }
+        for (i32 q = 0; q < GB; q++) {
+            i32 c = gbList[q], a = bi[c];
+            f32 gap = bgap[c];
+            if (gap >= 0) continue;
+            x[a] += GRAIN_BETA * gap * bnx[c]; y[a] += GRAIN_BETA * gap * bny[c];   // (out of the shape: along -bn)
+        }
+    }
+    // Kept for the next sub-step
+    for (i32 q = 0; q < G; q++) {
+        i32 c = gList[q], a = ca[c], b = cb[c];
+        if (lamN[c] == 0 && lamT[c] == 0) continue;
+        f32 nx = gnx[c], ny = gny[c], jx = lamN[c] * nx - lamT[c] * ny, jy = lamN[c] * ny + lamT[c] * nx;
+        i32 ia_ = dropId[a], ib_ = dropId[b];
+        if (ia_ < ib_) wsKeep(ia_, ib_, jx, jy);
+        else wsKeep(ib_, ia_, -jx, -jy);
+    }
+    for (i32 q = 0; q < GB; q++) {
+        i32 c = gbList[q], a = bi[c];
+        if (blamN[c] == 0 && blamT[c] == 0) continue;
+        f32 nx = -bnx[c], ny = -bny[c];
+        wsKeep(dropId[a], -1 - bshape[c], blamN[c] * nx - blamT[c] * ny, blamN[c] * ny + blamT[c] * nx);
+    }
+    wsGen++;
+    wsCur ^= 1;
+}
+
+// The grains' part of a sub-step: grainSub steps of their own, each finding where they touch afresh, solving it and
+// moving them (they leave lq_collide and lq_move out). Gravity, which lq_solve gave them for the whole sub-step, is
+// given a share a step.
+static void solveGrains(f32 dt, f32 g, f32 gx) {
+    const i32 G = grainSub > 1 ? grainSub : 1;
+    const f32 h = dt / (f32)G;
+    for (i32 i = 0; i < n; i++) {
+        u8 k = kind[i];
+        if (!kGrain[k]) continue;
+        f32 c = anyClock ? clk[i] : 1;
+        ax[i] = x[i]; ay[i] = y[i];
+        vx[i] -= gx * c; vy[i] -= g * c;
+        // (a kind's own air in place of the liquid's, which lq_solve took: by the ratio of what each leaves)
+        if (kAir[k] >= 0) {
+            f32 was = 1 - airDrag * dt * c, keep = (1 - kAir[k] * dt * c) / (was > 0 ? was : 1);
+            vx[i] *= keep; vy[i] *= keep;
+        }
+    }
+    for (i32 s = 0; s < G; s++) {
+        for (i32 i = 0; i < n; i++) {
+            if (!kGrain[kind[i]]) continue;
+            f32 c = anyClock ? clk[i] : 1;
+            vx[i] += gx * c / (f32)G; vy[i] += g * c / (f32)G;
+        }
+        grainStep(h);
+        for (i32 i = 0; i < n; i++) {
+            if (!kGrain[kind[i]]) continue;
+            f32 c = anyClock ? clk[i] : 1;
+            x[i] += vx[i] * h * c; y[i] += vy[i] * h * c;
+        }
+    }
+}
+
 EXPORT(lq_solve)
 void lq_solve(f32 dt) {
     const i32 C = contacts, B = bodyContacts;
     const f32 critical = D / dt;   // the speed at which a drop crosses its own diameter in a sub-step
-    i32 anyViscous = 0, anyTensile = 0, anyPowder = 0;
+    i32 anyViscous = 0, anyTensile = 0, anyPowder = 0, anyGrain = 0;
     for (i32 i = 0; i < n; i++) {
         weight[i] = 0;
         u8 k = kind[i];
-        if (kViscous[k] > 0) anyViscous = 1;
+        if (kGrain[k]) anyGrain = 1;
+        if (kViscous[k] > 0 || kSticks[k] > 0) anyViscous = 1;
         if (kTensile[k]) anyTensile = 1;
         if (kPowder[k]) anyPowder = 1;
     }
@@ -567,11 +892,24 @@ void lq_solve(f32 dt) {
         }
         for (i32 c = 0; c < B; c++) {
             i32 a = bi[c], body = bbody[c], k = kind[a];
-            f32 s = kViscous[k];
+            f32 s = kViscous[k] > kSticks[k] ? kViscous[k] : kSticks[k];
             if (s == 0) continue;
             f32 f = minf(s * bw[c], 1), ux, uy;
             surfaceSpeed(body, x[a], y[a], &ux, &uy);
-            f32 dvx = -f * (vx[a] - ux), dvy = -f * (vy[a] - uy), m = kMass[k] * dropMass;
+            // (shared with the body by their masses, as the pressure is: a light body among heavy drops given the
+            // drop's whole change at once was thrown faster each sub-step, lava with it. The body's share counts how
+            // easily it turns about the drop as well, the most it can (along any way): a small piece in tar, given the
+            // share its mass alone allowed, spun faster each sub-step until the drops round it flew off)
+            f32 dvx = -f * (vx[a] - ux), dvy = -f * (vy[a] - uy), invBody = 0;
+            if (body >= 0 && body < bodies && bInvM[body] > 0) {
+                f32 rx = x[a] - tcx[body], ry = y[a] - tcy[body];
+                invBody = bInvM[body] + bInvI[body] * (rx * rx + ry * ry);
+            }
+            if (invBody > 0) {
+                f32 share = kInvMass[k] / (kInvMass[k] + invBody);
+                dvx *= share; dvy *= share;
+            }
+            f32 m = kMass[k] * dropMass;
             vx[a] += dvx; vy[a] += dvy;
             pushBody(body, -m * dvx, -m * dvy, x[a], y[a]);
         }
@@ -605,8 +943,22 @@ void lq_solve(f32 dt) {
         }
     }
 
-    const f32 g = gravity * dt;
-    for (i32 i = 0; i < n; i++) vy[i] += g;
+    const f32 g = gravity * dt, gx = gravityX * dt;
+    if (anyClock) {
+        // A slowed drop meets the air and gravity for only its part of the step (as a slowed body does)
+        for (i32 i = 0; i < n; i++) {
+            const f32 c = clk[i], keep = 1 - airDrag * dt * c;
+            vx[i] = vx[i] * keep + gx * c;
+            vy[i] = vy[i] * keep + g * c;
+        }
+    } else {
+        if (airDrag > 0) {
+            const f32 keep = 1 - airDrag * dt;
+            for (i32 i = 0; i < n; i++) { vx[i] *= keep; vy[i] *= keep; }
+        }
+        if (gx != 0) for (i32 i = 0; i < n; i++) vx[i] += gx;
+        for (i32 i = 0; i < n; i++) vy[i] += g;
+    }
 
     // Static pressure (LiquidFun's b2_staticPressureParticle): a pressure each drop keeps from step to step and
     // relaxes toward the weighted mean of its neighbours' plus its own crowding, so the bottom of a pool bears the
@@ -650,6 +1002,7 @@ void lq_solve(f32 dt) {
     }
     for (i32 c = 0; c < B; c++) {
         i32 a = bi[c], body = bbody[c], k = kind[a];
+        if (kGrain[k]) continue;   // (grains rest on shapes by their own contacts: solveGrains)
         f32 w = bw[c], dv = critical * w * (accum[a] + strength * w);
         f32 nx = bnx[c], ny = bny[c], invDrop = kInvMass[k];
         // The impulse that would give the drop dv against a fixed shape, shared with the body by their masses
@@ -676,6 +1029,7 @@ void lq_solve(f32 dt) {
     const f32 linear = damping, quad = 1 / critical;
     for (i32 c = 0; c < B; c++) {
         i32 a = bi[c], body = bbody[c], k = kind[a];
+        if (kGrain[k]) continue;
         f32 nx = bnx[c], ny = bny[c], ux, uy;
         surfaceSpeed(body, x[a], y[a], &ux, &uy);
         f32 vn = -((vx[a] - ux) * nx + (vy[a] - uy) * ny);
@@ -688,6 +1042,7 @@ void lq_solve(f32 dt) {
     }
     for (i32 c = 0; c < C; c++) {
         i32 a = ca[c], b = cb[c];
+        if (kGrain[kind[a]] && kGrain[kind[b]]) continue;
         f32 nx = cnx[c], ny = cny[c];
         f32 vn = (vx[b] - vx[a]) * nx + (vy[b] - vy[a]) * ny;
         if (vn >= 0) continue;
@@ -714,6 +1069,8 @@ void lq_solve(f32 dt) {
             vx[i] *= s; vy[i] *= s;
         }
     }
+
+    if (anyGrain) solveGrains(dt, g, gx);
 
     const f32 c2 = critical * critical;
     for (i32 i = 0; i < n; i++) {
@@ -778,6 +1135,7 @@ void lq_collide(f32 dt) {
     hits = 0;
     if (shapes == 0) return;
     for (i32 i = 0; i < n; i++) {
+        if (kGrain[kind[i]]) continue;   // (grains keep off shapes by their own contacts, and have moved)
         f32 xi = x[i], yi = y[i];
         i32 g = shapeCell(xi, yi);
         for (i32 q = gStart[g], qe = gStart[g + 1]; q < qe; q++) {
@@ -872,7 +1230,9 @@ void lq_collide(f32 dt) {
 
 EXPORT(lq_move)
 void lq_move(f32 dt) {
-    for (i32 i = 0; i < n; i++) { x[i] += vx[i] * dt; y[i] += vy[i] * dt; }
+    if (anyClock) for (i32 i = 0; i < n; i++) { if (kGrain[kind[i]]) continue; x[i] += vx[i] * dt * clk[i]; y[i] += vy[i] * dt * clk[i]; }
+    else for (i32 i = 0; i < n; i++) { if (kGrain[kind[i]]) continue; x[i] += vx[i] * dt; y[i] += vy[i] * dt; }
+    // (grains have moved already: solveGrains)
 }
 
 // Drops that left the world for good
@@ -883,7 +1243,7 @@ void lq_cull(void) {
     for (i32 i = 0; i < m; i++) {
         if (x[i] > left && x[i] < right && y[i] < bottom && y[i] == y[i]) continue;
         m--;
-        x[i] = x[m]; y[i] = y[m]; vx[i] = vx[m]; vy[i] = vy[m]; sp[i] = sp[m]; kind[i] = kind[m]; dropId[i] = dropId[m];
+        x[i] = x[m]; y[i] = y[m]; vx[i] = vx[m]; vy[i] = vy[m]; sp[i] = sp[m]; kind[i] = kind[m]; clk[i] = clk[m]; om[i] = om[m]; dropId[i] = dropId[m];
         i--;
     }
     n = m;
@@ -972,6 +1332,15 @@ u32 lq_ptr(i32 which) {
         case 12: return (u32)sp;
         case 13: return (u32)sBody;
         case 14: return (u32)dropId;
+        case 15: return (u32)bi;      // the last sub-step's drop-on-shape touches: the drop's index,
+        case 16: return (u32)bbody;   // the body (-1: a shape fixed in the world),
+        case 17: return (u32)bnx;     // the normal from the drop into the shape,
+        case 18: return (u32)bny;
+        case 19: return (u32)bw;      // and how close (1 touching at the centre, 0 at a diameter)
+        case 20: return (u32)ca;      // the last sub-step's drop pairs: one drop's index,
+        case 21: return (u32)cb;      // the other's,
+        case 22: return (u32)cw;      // and how close (1 at the same place, 0 a diameter apart)
+        case 23: return (u32)clk;     // each drop's clock (lq_set 18 turns them on)
         default: return 0;
     }
 }

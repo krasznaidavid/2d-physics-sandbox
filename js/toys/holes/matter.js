@@ -1,7 +1,8 @@
 // Making matter out of nothing: what a white hole pours out and what a hole spits back.
 import { Body } from '../../core/engine.js';
 import { getCommonBodyOptions } from '../../physics/factories.js';
-import { FLUID_TYPES, makeFluidDrop } from '../../physics/fluids.js';
+import { FLUID_TYPES } from '../../physics/fluids.js';
+import { createDrop } from '../../physics/drops/index.js';
 import { centroidOf } from '../../physics/fracture.js';
 import { MATERIALS, applyMaterial } from '../../physics/materials.js';
 
@@ -30,7 +31,7 @@ export function makeChunk(material, area, x, y, color = '#a78bfa', rand = Math.r
 // Like a chunk, it goes with Retry and Rewind.
 export function makeDrop(kind, x, y, r = 4.2) {
     if (!FLUID_TYPES[kind]) return null;
-    const drop = makeFluidDrop(x, y, kind, r);
+    const drop = createDrop(x, y, kind, r);
     drop.customMeta.derived = true;
     drop.customMeta.wasConsumed = true;
     return drop;

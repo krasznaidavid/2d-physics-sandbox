@@ -21,6 +21,7 @@ export const b2 = {
     gravityX: NaN,    // the gravity the Box2D world has: step.js passes the game's on when it differs
     gravityY: NaN,
     bodies: [],       // the game's bodies that have a Box2D body, in the order they came in
+    listVersion: 0,   // changes whenever a body gets or loses its Box2D body (the particle liquid's shapes follow it)
     joints: [],       // the game's joints that have a Box2D joint
     shapeOwner: [],   // a shape's index1 → the game body it belongs to
     shapePart: [],    // a shape's index1 → the part of that body it was made from

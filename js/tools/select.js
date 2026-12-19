@@ -18,6 +18,7 @@ import { autoSaveScene } from '../scene/serialize.js';
 import { drawGoalSelection, goalHandleCursor, goalPointerDown, goalPointerMove, goalPointerUp, goalSelected } from './select-goal.js';
 import { TRAIT_NAMES, markWellStart, removeWell, setTrait } from '../toys/holes/core.js';
 import { horizonOf, lookSizeOf } from '../toys/holes/size.js';
+import { allDrops, bodiesAndDrops } from '../physics/drops/index.js';
 
 const CORE_SLACK = 4; // px around a hole's core that still count as a click on it
 const GLOW_REACH = 1.5; // where no object is in the way, a click this many times a hole's size from its centre picks it
@@ -42,8 +43,7 @@ const PUDDLE_REACH = 1.6; // drops this many times their radii apart count as on
 // A click on a drop takes the whole puddle it is part of: the drops of its kind that touch it, and so on
 function puddleOf(drop) {
     const kind = drop.customMeta.fluidKind;
-    const drops = Composite.allBodies(world).filter(b => b.customMeta && b.customMeta.isFluid
-        && b.customMeta.fluidKind === kind && selectable(b));
+    const drops = allDrops().filter(b => b.customMeta.fluidKind === kind && selectable(b));
     const r = b => b.circleRadius || b.customMeta.radius || 4;
     const cell = 2 * PUDDLE_REACH * Math.max(...drops.map(r));
     const grid = new Map();
@@ -85,7 +85,7 @@ function withGroups(bodies) {
 }
 
 function bodyAt(pt) {
-    const all = Composite.allBodies(world);
+    const all = bodiesAndDrops();
     for (let i = all.length - 1; i >= 0; i--) {
         const b = all[i];
         if (selectable(b) && pointInBody(b, pt)) return b;
@@ -96,7 +96,7 @@ function bodyAt(pt) {
 // The selection, without anything erased, eaten or undone since
 export function selection() {
     if (state.selection.length === 0) return state.selection;
-    const present = new Set(Composite.allBodies(world));
+    const present = new Set(bodiesAndDrops());
     const kept = state.selection.filter(b => present.has(b) && !b.customMeta.consumed);
     if (kept.length !== state.selection.length) setSelection(kept);
     return state.selection;
@@ -134,7 +134,7 @@ function selectGoal() {
 }
 
 export function selectAll() {
-    setSelection(withGroups(Composite.allBodies(world).filter(selectable)));
+    setSelection(withGroups(bodiesAndDrops().filter(selectable)));
 }
 
 // ---- A selected hole ------------------------------------------------------------------------------
@@ -445,7 +445,7 @@ export function selectPointerUp() {
         return;
     }
     // Everything whose centre is in the box
-    const inBox = Composite.allBodies(world).filter(b => selectable(b)
+    const inBox = bodiesAndDrops().filter(b => selectable(b)
         && b.position.x >= x0 && b.position.x <= x1 && b.position.y >= y0 && b.position.y <= y1);
     setSelection(withGroups([...prev, ...inBox.filter(b => !prev.includes(b))]));
 }
