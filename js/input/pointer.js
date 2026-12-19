@@ -46,6 +46,7 @@ import { getNextColor } from '../ui/colors.js';
 import { AIM_TOOLS, loupeEnd, loupeFor, loupeMove, loupeStart } from '../ui/loupe.js';
 import { showToast } from '../ui/toast.js';
 import { TOOL_META } from '../ui/tools.js';
+import { isDrop } from '../physics/drops/index.js';
 
 // Black holes, white holes and portal ends aren't bodies, but the grab tool moves them too.
 // A challenge level's own ones stay put.
@@ -228,7 +229,7 @@ export function addDrawn(items) {
     if (accepted.length === 0) return [];
     const bodies = accepted.flatMap(a => a.bodies);
     if (state.material && MATERIAL_TOOLS.includes(state.activeTool)) {
-        bodies.forEach(b => { if (!b.customMeta || !b.customMeta.isFluid) applyMaterial(b, state.material); });
+        bodies.forEach(b => { if (!isDrop(b)) applyMaterial(b, state.material); });
     }
     const constraints = accepted.flatMap(a => a.constraints || []);
     const jellyGroups = accepted.map(a => a.jellyGroup).filter(Boolean);

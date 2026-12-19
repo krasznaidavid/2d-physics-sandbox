@@ -17,7 +17,7 @@ import { state } from '../core/state.js';
 import { eatenDue, reshapeFromCells, scaleBody } from './burning.js';
 import { gridable, meltAt } from './grid.js';
 import { MATERIALS, takeAway } from './materials.js';
-import { makeFluidDrop } from './fluids.js';
+import { addDrops, createDrop, setDropVelocity } from './drops/index.js';
 import { ACID_EATS } from '../matter/tables.js';
 import { retryOf, rewindGroup } from '../matter/state.js';
 import { BUDGETS, PRODUCTS } from '../matter/products.js';
@@ -189,7 +189,7 @@ function roomForSlag() {
 }
 
 function makeSlag(x, y, out) {
-    const grain = makeFluidDrop(x, y, PRODUCTS.slag, SLAG_R);
+    const grain = createDrop(x, y, PRODUCTS.slag, SLAG_R);
     grain.customMeta.derived = true;
     grain.customMeta.wasConsumed = true;
     out.push(grain);
@@ -217,10 +217,7 @@ function liftSlag() {
             // (aside is along the surface the grain lies on: across the way up)
             const sx = up ? (up.vertical ? Math.sign(dx) || 1 : 0) : dx / d;
             const sy = up ? (up.vertical ? 0 : Math.sign(dy) || 1) : dy / d;
-            Body.setVelocity(grain, {
-                x: grain.velocity.x + (ux * lift + sx * side) * power,
-                y: grain.velocity.y + (uy * lift + sy * side) * power
-            });
+            setDropVelocity(grain, grain.velocity.x + (ux * lift + sx * side) * power, grain.velocity.y + (uy * lift + sy * side) * power);
             break;
         }
     }
@@ -264,7 +261,7 @@ export function flushAcid() {
     });
     bitten.clear();
     if (bubbling.length > 0) liftSlag();
-    if (fresh.length > 0) worldAdd(fresh);
+    if (fresh.length > 0) addDrops(fresh);
 }
 
 // b is eaten through (fluids.js processDissolves): the last of it goes to fumes (or hydrogen) and slag, across

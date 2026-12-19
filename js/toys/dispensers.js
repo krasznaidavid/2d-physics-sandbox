@@ -15,6 +15,7 @@ import { createPrimitiveShape } from '../physics/factories.js';
 import { FLUID_TYPES } from '../physics/fluids.js';
 import { physicsRandom } from '../physics/random.js';
 import { makeDrop } from './holes/matter.js';
+import { addDrops, countDrops } from '../physics/drops/index.js';
 
 export const DISPENSER_W = 40; // the tank, along the way it pours...
 export const DISPENSER_H = 46; // ...and across
@@ -31,7 +32,7 @@ const SPREAD = 0.05; // radians either way a liquid's drop leaves at...
 const GRAIN_SPREAD = 0.12; // ...and a grain's
 const STEP_RATE = 60; // physics steps a second: the rate is drops a second
 const MOST_PER_STEP = 2; // even a rate set past the sliders' limit can't flood one step
-const MOST_LIVE = 1500; // dispensed drops in the world at once: past this every dispenser waits
+const MOST_LIVE = 5000; // dispensed drops in the world at once: past this every dispenser waits
 const STREAM = 10; // newest drops a dispenser keeps for its pour's look
 
 // What each setting may be: the panel's sliders, and what a level may fix (editor/level.js)
@@ -138,15 +139,11 @@ export function streamOf(b) {
 export function applyDispensers(all) {
     let spawned = null;
     let taps = null;
-    let live = 0;
+    let live = countDrops(meta => meta.dispensed && !meta.consumed);
     for (let i = 0; i < all.length; i++) {
         const meta = all[i].customMeta;
-        if (!meta) continue;
-        if (meta.dispensed) {
-            if (!meta.consumed) live++;
-        } else if (meta.dispenser && !meta.consumed) {
-            (taps || (taps = [])).push(all[i]);
-        }
+        if (!meta || meta.dispensed) continue;
+        if (meta.dispenser && !meta.consumed) (taps || (taps = [])).push(all[i]);
     }
     flowing = NONE;
     if (!taps) return;
@@ -175,7 +172,7 @@ export function applyDispensers(all) {
         }
         if (d.remaining <= 0) d.carry = 0;
     }
-    if (spawned) worldAdd(spawned);
+    if (spawned) addDrops(spawned);
 }
 
 function spawnDrop(b, d) {

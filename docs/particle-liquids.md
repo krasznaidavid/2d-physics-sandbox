@@ -14,8 +14,17 @@ that liquids behave like liquids, cost less, and can be many more.
   results are under "Stage 0 results" below.
 - **Stage 1 done, and its gate passed:** Box2D bodies in the liquid, on the page `dev/liquidbodies.html`, with
   `check()`. The user looked and chose **LiquidFun's own settings** over stage 1's firmer trial ones, accepting that
-  deep water squeezes and splashes are lively (see "Stage 1 results"). Stage 2 is next.
-- **Nothing in the game uses it.**
+  deep water squeezes and splashes are lively (see "Stage 1 results").
+- **Stage 2 done:** the drop store `js/physics/drops/`, on bodies, with every check unchanged (see "Stage 2
+  results").
+- **Stages 3 to 5 done, and merged into `main` on 2026-12-19** (with the pulleys, the toolbar groups and real rope
+  R0): water (stage 3), acid, oil, lava, tar and molten glass (stage 4), and sand, gunpowder, ash, slag and cinders
+  (stage 5, its gate passed) are particles. See "Stage 3 results" to "Stage 5 results", and the merge under "Stage 6
+  results".
+- **Stage 6 done** (on `liquids-merge`, waiting for main to take it): the body drops and `?liquid=` are deleted,
+  the caps raised to the 5,000 drops the user chose (the PC first), the Benchmarks' Liquid Flood made 5,000 drops,
+  the README brought up to date. The still-pool skip is not built: see "Stage 6 results". Open: the three Rewind gaps
+  with drops (`acid-gate`, `elec-pool`, `elec-acid`).
 
 ## Why, and what the prototype showed
 
@@ -433,6 +442,67 @@ settings chosen (above).
 - Anything that cannot stay bit-equal (an order of random draws, the air-drag bug) is listed as a named change and
   left out until the user says.
 
+#### Stage 2 results (2026-12-19)
+
+Done on the branch `drop-store`, with no change in behaviour: every check below ran on each part.
+
+**The store**, `js/physics/drops/index.js`, has the body backend only.
+- `createDrop` and `addDrops` make drops and put them in the world. `makeFluidDrop` stays as `createDrop`'s name
+  in `fluids.js`, for the dev labs.
+- `allDrops`, `countDrops` and `dropsNear` find drops. `allDrops` is the world's drops in the world's order, kept
+  until the world changes.
+- `bodiesAndDrops` is the whole list, for loops that mean drops too. `isDrop` tests a body.
+- `setDropVelocity`, `pushDrop`, `kickDrop`, `dragDrop` and `moveDrop` are the writes.
+
+**What moved onto it:**
+- **Making drops:** every place that makes a drop now does it through `createDrop`: the brush, dispensers, holes,
+  ash, cinders, tar, slag, sour water, dew, molten glass, saves, terrain, presets and melted ice. Melted ice's
+  `waterDrop` no longer builds its own circle. It keeps its two old quirks, water's own air drag with gravity off
+  and no start pose, because changing them would change behaviour. Each is a small named change for stage 3, if
+  wanted.
+- **Putting them in the world:** lists of new drops go in through `addDrops`. An empty list still counts as a
+  world change, as before.
+- **Finding and counting:** the renderer's droplets, the dispensers' and terrain's caps, the dew count, the acid
+  and lava scans, and Select's puddle read `allDrops` and `countDrops`.
+- **Whole-world loops:** 61 of the 84 now say what they mean. Loops that visit drops along with other bodies
+  (saves, Rewind, undo, the gravity toggle, Pulse, Reset Pose, point queries, holes, blasts, the list the toys get
+  each step) call `bodiesAndDrops()`. The whirl's hot-drop loop calls `allDrops()`. The rest are about solids and
+  never see a drop.
+- **Pushes:** the ones that only ever touch drops (tar sticking, powder erupting, burning oil thrown, slag lifted
+  by hydrogen) use the store's writes.
+
+**Left where it is, for stage 3:**
+- Removal stays in `consumeBodies` (`toys/common.js`), the one place bodies and drops are used up. The store can't
+  import it, because that would make an import cycle through `collisions.js`. Stage 3 branches there per item,
+  with `isDrop`.
+- Generic pushes (fans, wells, holes, blasts, portals, grabbing) go through `forces.js` or Box2D on any body.
+  Splitting them into "solids, then `dropsNear`" would change the order of visits, so they wait for stage 3,
+  when each one gets its particle path anyway.
+- `body-utils.js`'s wake loops stay as they are, because the store imports that file.
+
+**Checks:**
+- holelab `check()` and `checkLevels()`, firelab, eleclab, mattercheck, `checkSolutions()` and drawlab: all
+  `[]`.
+- rewindlab: no errors, 21 clean and 57 same continuations, with only `preset:cradle` unexplained. That is the
+  same as before stage 2.
+- `namechecks.py`: 63 name tests in 21 files, the same as before.
+- **One bug, found and fixed on the way:** the dispensers' count of live drops was made a constant, but they add
+  to it as they pour. Rewind's dispenser scene caught it.
+- **Speed:** the physics step was timed on the bench scenes, old code and new in turns in the same page, nine
+  rounds of 600 steps. Medians in ms a step, before then after:
+
+  | Scene | Before | After |
+  |---|---|---|
+  | deepPool | 1.11 | 1.15 |
+  | threeKinds | 0.94 | 0.95 |
+  | pool | 0.38 | 0.36 |
+  | pour | 0.30 | 0.31 |
+  | pile | 0.54 | 0.54 |
+  | holeGround | 0.32 | 0.32 |
+
+  The run before this one had deepPool the other way round (1.08 before, 1.05 after). So the step is no slower
+  within the noise, which is about 4%.
+
 ### Stage 3: water as particles. Large. The first named change.
 
 - The particle backend in the game: the solver in `physicsStep`, shapes and poses from the bridge, pushes back,
@@ -447,6 +517,98 @@ settings chosen (above).
   the Liquids benchmark on the PC and the phone.
 - **Done when** the user has played the water levels with `?liquid=particles` and says to make it the default.
 
+#### Stage 3 results (2026-12-19)
+
+Built on the branch `particle-water` (from `drop-store`), behind `?liquid=particles`. Without the flag the game is
+as before: every check below gives `[]` after each part.
+
+**What water does as particles:**
+- **The solver runs in the game** (`js/physics/drops/particles.js`), right after Box2D's step. Every body that isn't
+  a sensor is a shape to it, and every moving body is pushed by the water and pushes it back. Gravity can point any
+  way.
+- **A drop is a handle** shaped like a body (position, velocity, mass, meta), so the store, the rules and the
+  renderer see it as before. `worldAdd`, `worldRemove`, `worldClear` and the body writes (`setPosition`,
+  `setVelocity`, `translate`) reach the solver.
+- **Touches:** `eachContact`, `touchingAny` and the contact points include a drop against a body. Water rests about
+  7 px off a wall beside it and 7 to 9 px above what it lies on, so a drop touches a shape under it from 9 px and
+  anything else from 7.5 px (a body drop's 4.2 px, in the solver's terms). Drop pairs carry current
+  (`eachDropPair`).
+- **Hits:** a drop coming within 10 px of a body, moving in, after 4 steps out of the solver's reach of it, goes to
+  the impact functions as a Box2D hit does, with the speed it came in at. Notes, note blocks, sparks and glass
+  breaking hear it. Water lying still makes no hits.
+- **Crowded pours:** a drop put down closer than 6 px to another waits where it was put (drawn, in the world) and
+  joins the liquid when it has room. A drop put down inside or against a body starts 6.5 px off its nearest edge,
+  where water rests: closer, the solver would throw it off hard and push the body the other way.
+- **Air and time:** a drop loses water's `frictionAir` to the air each step, as body drops do, and near a time hole
+  it lives through only its part of each step.
+- **Blasts** push a particle drop as wide as its diameter.
+- **No change needed:** saves and loads (every drop back where it was), Rewind (drops taken back, eaten ones
+  revived), holes eating water, portals, dousing fires.
+
+**Checks with the flag:**
+- Lab fingerprints (`node dev/liquidlab-node.mjs fingerprints`) unchanged by every solver change: the new settings
+  are off in the lab.
+- No script errors in any lab. The labs differ only where there is water: holelab's pool scenes, eleclab's
+  `elec-pool` and `elec-water`, 14 firelab scenes.
+- **Levels:** Wet Wire's solution solves. Raft, Rising Tide and Round and Round's saved solutions fail (the raft
+  floats a little differently and the ball rolls off). The user played all three with particles: "all is solvable".
+  Their solutions are to be re-recorded if particles become the default.
+- **Splashes** (100 drops falling 500 px onto the floor): body drops 10 hits at up to 8.4 px/step, particles 70 to
+  150 (the column spreads over the floor) at up to 8.3. A settled pool: no hits either way.
+- **Speed** (PC): 2,500 drops cost 0.94 ms a step, 0.72 of it the solver.
+
+**Particles by default** (2026-12-19, the user's word after the play-test):
+- `particlesOn` is on unless the address says `?liquid=bodies`, or the solver fails to load (then drops are bodies
+  and a warning is logged). `index.html` preloads the solver beside Box2D.
+- Every check with it on: only water differs (holelab's 14 water scenes, 4 level fingerprints, eleclab's 2 water
+  scenes, firelab's 14 scenes with water, acid or oil). Rewind: no errors, 26 clean and 62 same continuations (21
+  and 57 with body drops), only `preset:cradle` unexplained. The baselines of those labs were retaken with
+  particles (the body-drop ones kept in `dev/lab/bodies-baselines/`).
+- Four saved solutions failed and were re-solved with the level AI: Raft, Rising Tide, Round and Round, and Quench
+  (its hot glass cracks where the water lands, which particles move a little).
+
+**Named changes, accepted by the user with the switch:**
+1. **Water levels itself and carries pressure:** a raft floats a little differently; three saved solutions fail,
+   the levels stay solvable.
+2. **Water is never faster than 23.2 px a step** (a drop width a sub-step, LiquidFun's guard against drops passing
+   through things). A bomb throws water at about half the speed it threw body drops.
+3. **A single drop can't be grabbed or carry a thruster** (as the plan says).
+4. **Drops rest closer together** (7.8 px apart, centre to centre) and keep about 7 px off what they lie on.
+5. **A pour onto a full spot waits** and runs off instead of pushing the water there aside.
+6. **Until stage 4, water mixes with acid and boils under burning oil about a third as much** (see the table above).
+7. **Two fire scenes come out a little different:** ice beside a fire melts less, and water on hot paper boils
+   off more slowly.
+
+**Water's other rules, old water and particles side by side** (firelab's water scenes run 62 s, drops counted with
+the store; `dev/lab/rulesweep.js` for the rest):
+
+| Scene | Body drops | Particles |
+|---|---|---|
+| douse: a burning heap, 200 drops poured on | 137 water left, 4 still burning, steam 200 | 110 left, 5 still burning, steam 221 |
+| cell-douse: 8 drops on a burning log | steam 33 | steam 34 |
+| ice-lava: lava drops on ice | 3 meltwater left, steam 30 | 5 left, steam 28 |
+| ice-fire: ice beside a burning log | 60 drops of meltwater, which reach the log and put it out at 4.8 s | about 35; the log burns down |
+| molten-water: water on molten glass | all boils, steam 289 | all boils, steam 320 |
+| gas-rain: steam under a cold slab | 20 drips | 19 drips |
+| stone-quench: water on 800 °C stone | 76 left, steam 43 | 80 left, steam 34 |
+| wet-paper: wet paper by a torch | steam 119 | steam 74 |
+| oil-water: burning oil on a pond | steam 19 | steam 6 |
+| powder-wet: water on gunpowder | none lights | none lights |
+| a hole by a pool of 100 drops | eats 87 | eats 89 |
+| portals | all 36 go through | all 36 |
+| a fan blowing along the floor | the pool stays, the farthest drop at x 393 | the pool stays, a few blown to x 553 |
+| 30 acid drops into a pond | 22 acid left, 43 sour water | 29 acid left, 18 sour water |
+
+So every rule works with particle water. Where the numbers part:
+- **Water meets body drops less often** (acid, oil, still bodies until stage 4): water thins acid and boils under
+  burning oil about a third as much. A hit is a drop coming into reach of a thing, and particle water stays in
+  reach where body drops jostle and touch again. Stage 4 makes acid and oil particles, and mixing then goes by
+  pairs.
+- **Ice by a fire** makes about half the meltwater, and it no longer climbs high enough in its trench to put the
+  fire out.
+- **Water on hot paper boils off more slowly** (steam 74 against 119): water lying on a thin thing touches less of
+  it.
+
 ### Stage 4: acid, oil, lava, tar, molten glass. Large, one kind at a time.
 
 In this order, each a named change with stage 3's checks:
@@ -459,6 +621,49 @@ In this order, each a named change with stage 3's checks:
 4. **Tar:** thickest, and sticky: holding on at a contact becomes the solver's `sticks`.
 5. **Molten glass:** thick, sets into beads and panes by groups in contact.
 
+#### Stage 4 results (2026-12-19)
+
+What the rules needed, beyond water's:
+- Every pair of touching particle drops goes to the rules (eachDropPair), and both pair passes go over them:
+  fluids.js soakStep (acid thinned by water, acid sharing what it ate) and materials.js's touch pass (water spitting
+  on burning oil, lava joining into one body, lava quenched). Two drops of different kinds coming together are a hit
+  (readPairHits), as two body drops meeting were.
+- A touch reaches 11 px below a drop, not 9: a deep pool of acid rests 9 to 11 px over what it lies on.
+- Sand sinks through particle oil, so oil soaked with sand soaks the oil over it as well as under it (fuels.js).
+- The solver's thick drag between a drop and a moving body is shared by their masses: a light body among heavy lava
+  (a bead of molten glass) was thrown out faster each sub-step, and the pool blew apart. Fingerprints unchanged.
+- A particle drop carries its kind's air drag, friction, bounce and density (a lava pebble takes its air from it).
+- Tar is thick between its own drops (viscous 0.5: near 1, speeds passed back and forth until they blew up) and holds
+  to what it touches as a drop of viscosity 1 would (the solver's `lq_set_sticks`).
+- The thick drag also counts how easily a body turns about the drop, not only its mass: small pieces in tar (ash,
+  rubber bits, cinders) were spun faster each sub-step and thrown off at hundreds of px a step. Their huge bounds
+  made a fire's search for drops near it loop over millions of cells, which hung the page. Fingerprints unchanged.
+- After a Rewind restore the solver is told every body jumped, so it doesn't sweep them through the liquid.
+
+Against body drops, in firelab's scenes of each kind:
+- **Acid:** eats within a tenth or a fifth, mostly a little less; turns water sour 31 times to 39. Rewind now also
+  restores acid drops' strength, melt and slag due.
+- **Oil:** floats; a slick burns as long; water on burning oil spits (30 of 60 drops boil off, 25 before); sand
+  smothers a burning pan sooner (none burning at 10 s, 9 still at 30 s before).
+- **Lava:** pools stay molten, single drops and piles the same; small splashes set sooner.
+- **Tar:** burns wood and rubber as body tar does, within a few percent (tar-wood, tyre-tar, tyre); bodies near it
+  move no faster (7.2 px a step at most in pile-lava, the same). A single layer creeps down a 30° slope; cold tar
+  lying still sets into lumps, as before.
+- **Molten glass:** sets into more beads in water and on stone (52 and 35 pieces, 38 and 22 before); panes and
+  blocks in lava melt about the same. On a lava pool it floats as a layer whose top sets into beads (as bodies it all
+  stayed molten).
+
+Named changes, new with stage 4:
+1. A burning slick on a pond boils some of the pond away (76 of 360 drops in oil-slick; none before).
+2. Liquids sort by weight, slowly: oil poured on water stays on top; water poured on oil sinks only a little into it
+   (body drops never sorted).
+3. Lava spreads flatter, so a small splash sets sooner: 24 drops in 10 s, not 20; 30 drops heaped into a pool as
+   bodies and stayed molten, and now set.
+4. Re-solved saved solutions: Quench (acid; then lava: robustness 0.1, was 0.57 at stage 2), Kindling (0.83, was
+   0.6), Short Fuse (2 pieces, 0.27; was 1 piece, 1), Cool It (0.9, was 1), Cut the Rope (1). Short Fuse and Quench
+   are worth playing. Tar and molten glass needed no re-solves.
+5. Molten glass on lava sets its top into beads (14 pieces in glass-lava), where body drops stayed molten.
+
 ### Stage 5: the grains (gate). Medium to large.
 
 Sand, ash, slag, gunpowder and cinders. LiquidFun's powder does not pile, and the game's piles are good.
@@ -469,6 +674,62 @@ Sand, ash, slag, gunpowder and cinders. LiquidFun's powder does not pile, and th
 - **Go on only if** it matches within 15%. Otherwise the grains stay Box2D bodies for good: they already meet
   particle liquids as bodies, and the store hides which is which.
 
+#### Stage 5 results (2026-12-19)
+
+**The gate passed**, on the branch `particle-grains` (from `particle-kinds`): sand, gunpowder, ash, slag and cinders
+are particles. The grain model in the solver (`native/liquid/liquid.c`, `grainStep`):
+- Grains are discs that spin. Two touching grains, or a grain and a shape, push apart only as far as needed to stop
+  closing (no overlap, a contact counted ahead as Box2D's speculative ones), and hold by Coulomb friction (up to the
+  friction times that push), with the spin counted in the sliding. Rolling is held back by a rolling resistance, as
+  Box2D's was for body grains. Each contact starts from the impulse it ended the last step with (warm starting, by
+  the drops' ids). Overlaps are undone by moving the grains, not by speed that stays with them.
+- Grains take two steps of their own in each of the liquid's sub-steps: landings spread a heap flat when they were
+  met in one (63 px high and 412 wide against bodies' 76 and 348). Only the pairs that can touch in a step are
+  solved: the liquid's neighbours (within a drop's diameter) are mostly not touching, and this halves the cost.
+- The liquid's pressure, its damping and its push on bodies leave grains out; each kind carries its own air drag
+  (ash drifts), friction, rolling resistance and weight from its body settings. Rolling resistance is three times
+  Box2D's: with Box2D's own, heaps came out a sixth too flat.
+- The fingerprints of the liquids are unchanged.
+
+Against body grains (dev/compare.js's pour: 400 grains, 40 rows from 300 px up; three pours averaged):
+
+| | Particles: height, width | Bodies | |
+|---|---|---|---|
+| Sand | 72, 369 | 76, 348 | -6%, +6% |
+| Gunpowder | 68, 377 | 77, 346 | -12%, +9% |
+| Slag | 59, 333 | 64, 319 | -7%, +4% |
+| Cinders (one pour) | 55, 277 | 60, 259 | -9%, +7% |
+
+- **Gunpowder trail** (firelab powder-trail): stays two grains deep and burns along at the same speed, grain for
+  grain.
+- **Ash** (pile-lava): rises in the plume and drifts down as body ash did (about 600 to 700 px up, 0.2 to 0.3 px a
+  step); 41 grains aloft at 30 s, 24 as bodies (the lava burns differently as particles: stage 4).
+- **Cost:** 1,000 grains settled in a heap, 0.6 ms a step in the solver (Node); Box2D's body grains 0.6 ms in the
+  game. Water's 1,000 drops: 0.1 ms. Grains are no cheaper as particles; they are as cheap.
+
+What else it needed:
+- A grain put down closer than a drop's gap to another waited for room that never came (two grains of ash rest 5.6 px
+  apart): grains wait only while over half into another.
+- Clearing the liquid starts the drops' ids again, and the last scene's kept impulses were met by the next scene's
+  grains: a level replayed differently after another one. `lq_clear` now drops them.
+- Particle drops' ids are started again with the bodies' when a test bench sets them (`setNextId`,
+  `js/physics/model/ids.js`): ash takes its turns in a plume by its id, and a fire scene came out differently after
+  another one. Every lab check now comes back clean against baselines taken in a fresh page.
+
+Named changes, new with stage 5:
+1. Heaps of grains are a little lower and wider (the table above).
+2. Re-solved: Sandbag (one piece, robustness 0.07; was 0.03).
+3. Dune Buggy, Tailwind and Hourglass play differently (sand and gunpowder; the level solver can't play them: car,
+   drill). To be played.
+4. A grain is one size in the solver, its kind's at the brush's size 14 (as a drop of liquid is), whatever size it
+   was poured at.
+
+Checks: saved solutions [] (after Sandbag), matter [], Rewind no errors; fire, hole lab, levels and electricity [] run again
+against the new baselines. Only scenes with grains in them differ: 63
+fire scenes, 6 hole lab scenes (dispensers, demolition yard, road trip, pour, three kinds, demolition), the three
+levels above, and elec-fuse-tnt and elec-zap-chain (their ash is no longer counted as bodies). The lab baselines in
+this worktree are retaken with stage 5.
+
 ### Stage 6: clean up and raise the limits. Medium.
 
 - Delete the body backend for every kind that moved, and `?liquid=`.
@@ -476,6 +737,88 @@ Sand, ash, slag, gunpowder and cinders. LiquidFun's powder does not pile, and th
 - Raise the caps (dispensers, terrain, a level's pour) to what the phone holds at 60 frames a second and what
   Rewind's memory allows.
 - README ("Code layout", "Adding a kind of matter", the caps), `CLAUDE.md`'s testing notes, and the Benchmarks.
+
+#### Stage 6 results (2026-12-19)
+
+**The merge.** `particle-grains` (holding `drop-store`, `particle-water` and `particle-kinds`) was merged with main
+at `99de151` (the pulleys' stages 0 to 5, the toolbar groups, the Time button, the touch car controls, rope's slack
+and real rope R0) on the branch `liquids-merge`, commit `595b53f`. The conflicts were imports both sides added, the
+step loop (the ropes' end turn, then the particles' step) and Undo and Redo's joints (all a joint holds must be there,
+drops counted). Ropes and drops don't meet: a rope lets drops through, and a wheel is a body like any other.
+- With body drops (`?liquid=bodies`, before stage 6 deleted it) the merge matched main's own baselines in every lab:
+  holelab, the levels, pulleylab, firelab, eleclab.
+- With particles it matched the particle baselines of stage 5, but for four pulley scenes over lava
+  (`pulley-wood-lava`, `pulley-plain-lava` and its two Rewind cases): the wooden rope catches 18 steps sooner (at 83 px
+  along it, not 177) and parts after the same 4.8 s of burning; the plain rope never burns; Rewind brings both back
+  the same way. The Heavy Lifting levels had no particle baseline yet. Both were retaken (levels: 111, pulleys: 30).
+  `checkSolutions()` passes, Heavy Lifting's five included (Sand Lift with particle sand), and drawlab's checks and
+  mattercheck are `[]`.
+- rewindlab: no errors in 241 scenes, the electricity lab's 24 and pulleylab's 30. Three scenes with drops don't come
+  back the same after a Rewind (`acid-gate`, `elec-pool`, `elec-acid`: the bodies to the bit, the drops or the acid's
+  fumes not), and `preset:cradle`, as always. The first three did so before the merge too (the stage 5 code, in a page
+  of its own): an old gap of particle Rewind, not the merge's. Only a started game shows it; a lab copy of the same
+  code imported into another page does not.
+- Dune Buggy and Hourglass, played by script with both kinds of sand: Dune Buggy's ball sits in a hollow the buggy
+  rolls over (2 of 24 starts solved with particles, none with bodies), and Hourglass solved in none of 60 plays
+  either way. They are hard or unsolvable as built, whichever sand; the user chose to leave them.
+
+**Main again, at `99d79d6`** (the bead rope prototype removed, and pulleys stage 6: a metal cable that carries a
+current, with the level Extension Cord), merged with no conflict. Every lab is `[]`; the seven new cable scenes match
+main's own electricity baseline to the bit, and Extension Cord its level fingerprint, so both baselines only gained
+them. Rewind: no errors and nothing unexplained in the cable scenes. A cable meets drops only through the bodies it
+is tied to (a rope lets drops through): `elec-cable-lamp` with 300 drops of water poured over it dims its lamp from
+0.041 A to about 0.016 A (the pool across the battery takes the rest; body drops gave 0.021 A), and a wooden rope
+there carries nothing while the wet ends pass a trickle. With acid poured over it, the acid eats the fixed metal wire
+back to the battery through in about 2 s and the lamp goes out; with body drops it ate slower and the lamp was nearly
+out (0.0027 A) at 6 s. That is particle acid's bite (stage 4), not the cable's.
+
+**The body backend, deleted.** `createDrop` makes only particles; `?liquid=bodies` is gone, and with it the body
+drops' rolling resistance in `box2d/body.js` and `createDrop`'s frictionAir argument (particles never read it). Every
+lab is unchanged by it.
+- A browser that can't load the solver: the solver is WebAssembly and loads as Box2D does (a top-level `await` with
+  no fallback), so such a browser gets what one that can't load Box2D gets: the game doesn't start. Every browser
+  that runs the game runs WebAssembly already, so the body fallback only ever covered a failed download of
+  `vendor/liquid/liquid.wasm` alone.
+- The data of the kinds (restitution, `alwaysAwake` and the like in `js/matter/drops.js`) stays: mattercheck checks
+  the tables against it, and the grains take their friction, air and weight from it.
+
+**The caps, measured** (`dev/lab/capslab.js`, scratch: drops poured across the floor and settled, then a whole
+`physicsStep` timed, median of six blocks; Rewind's cost is each drop's motion row, 6 float32, in 300 snapshots, so
+7.2 KB a drop for its 10 seconds):
+
+| Drops | Water, PC | Sand, PC | Water, phone | Sand, phone | Rewind |
+|---|---|---|---|---|---|
+| 1,500 | 0.64 ms | 1.33 ms | 4.8 ms | 11.1 ms | 10.8 MB |
+| 3,000 | 1.31 ms | 2.61 ms | 9.5 ms | 22.1 ms | 21.6 MB |
+| 5,000 | 2.25 ms | 4.36 ms | 16.7 ms | 38.3 ms | 36 MB |
+| 8,000 | 4.16 ms | 7.55 ms | | | 57.6 MB |
+
+The phone: the Honor Magic V2 over USB, the merged game served from the PC, cores capped at about two thirds of top
+speed (2.23 of 3.19 GHz), Thermal Status 0, screen at 90 Hz, Advanced Protection on (as in every phone number
+here). A frame at 60 fps has 16.7 ms for the step and the drawing together, so the phone holds about 2,500 drops of
+water or 1,000 grains; the PC holds 8,000 of either with room to spare. Grains cost about twice what water does:
+their contacts are solved four passes in two sub-steps of their own. The caps today (dispensers 1,500 live, terrain
+350 a landscape and none past 1,500 in the world, a level's pour at most 400) were set for body drops, which cost
+about ten times as much on the phone (stage 0).
+
+**The caps, chosen: 5,000 drops, the PC first** (the user, 2026-12-19). On the PC 5,000 drops of water cost 2.3 ms a
+step and of sand 4.4 ms, with room to spare; on the phone the physics alone takes a whole frame at that count, so a
+world that full goes into slow motion there (about 2,500 drops of water, or 1,000 grains, still run at 60 frames a
+second). Rewind keeps its 10 seconds: 36 MB at 5,000 drops.
+- Dispensers: at most 5,000 dispensed drops live (was 1,500).
+- Terrain: a landscape brings at most 1,000 drops, 400 of them loose grains (was 350 and 150), and comes dry once the
+  world holds over 4,000 (was 1,500), so a landscape brought then leaves it near 5,000. Played wide (3,200 px), Ice
+  Lake and Mountains now bring about 965 drops (their ponds still not quite full), Dunes 543 (300 grains), Hills 464.
+  The eight levels built on terrain are unchanged: their ponds fitted before.
+- A level's pour: the editor's slider goes up to 1,000 drops (was 400). No level is changed by it.
+- Not raised: a white hole spits at most 150 drops at once (a burst, not a world), and the workshop draws the current
+  through at most 600 live drops (a look, not the physics).
+- The Benchmarks' Liquid Flood is about 5,000 drops of water now (4,884: the block over the ramp made bigger, and a
+  second over the crates), so it measures what the game aims for. On the PC its physics takes 2.3 ms a step and its
+  drawing 1.6 ms a frame on the graphics card (3.5 ms on the canvas). Its results before 2026-12-19 were of about
+  1,500 drops and don't compare.
+- The still-pool skip is not built: the PC has room at 5,000, and the user put the PC first. It is the next step if
+  the phone at full caps matters later.
 
 ## Checks, in one place
 
@@ -517,6 +860,7 @@ Sand, ash, slag, gunpowder and cinders. LiquidFun's powder does not pile, and th
 6. **Rewind** with many drops: fewer snapshots, or a lower cap on drops?
 7. ~~Stage 1's gate~~ Passed 2026-12-19: the user liked the page and chose LiquidFun's own settings over the firm
    ones, deep-water squeeze and lively spray included (see "Stage 1 results").
+8. ~~Stage 3: make particle water the default?~~ Yes, 2026-12-19, with the named changes under "Stage 3 results".
 
 ## Not in this plan
 

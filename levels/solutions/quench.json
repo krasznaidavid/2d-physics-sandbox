@@ -4,10 +4,10 @@
   "found": "solver",
   "pieces": 1,
   "pickups": 1,
-  "steps": 292,
-  "robustness": 0.57,
-  "sims": 241,
+  "steps": 203,
+  "robustness": 0.1,
+  "sims": 171,
   "actions": [
-    {"tool":"fluid","args":[588.3,34.5,730.9,153,905.9,91.7]}
+    {"tool":"fluid","args":[581.6,526.2,720.5,518.9,745.8,655.6]}
   ]
 }

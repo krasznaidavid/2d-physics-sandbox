@@ -37,7 +37,7 @@ export const PLAYER_TOOLS = [
 // What the Shape tool draws (physics/factories.js createPrimitiveShape); a level may allow some of them
 export const SHAPE_TYPES = ['rectangle', 'square', 'circle', 'triangle', 'pentagon', 'star'];
 export const MAX_PICKUPS = 3;
-export const FLUID_LIMIT_MAX = 400; // the most a level's pour may be limited to (drops)
+export const FLUID_LIMIT_MAX = 1000; // the most a level's pour may be limited to (drops)
 export const MAX_PIECES = 10;
 const MIN_GOAL = 40;
 const MIN_CRATE = 14;

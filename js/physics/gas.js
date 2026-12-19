@@ -20,7 +20,7 @@ import {
 import { FLAG, has } from '../matter/registry.js';
 import { BUDGETS } from '../matter/products.js';
 import { WORLD } from '../core/view.js';
-import { makeFluidDrop } from './fluids.js';
+import { addDrops, bodiesAndDrops, countDrops, createDrop } from './drops/index.js';
 import { DT, upward } from './heat.js';
 import { physicsRandom } from './random.js';
 
@@ -226,12 +226,11 @@ export function stepGas() {
 function lay(x0, y0, x1, y1, up) {
     for (let y = y0; y <= y1; y++) flags.fill(0, y * GW + x0, y * GW + x1 + 1);
     const px0 = x0 * CELL, px1 = (x1 + 1) * CELL, py0 = y0 * CELL, py1 = (y1 + 1) * CELL;
-    const all = Composite.allBodies(world);
-    dripsNow = 0;
+    const all = bodiesAndDrops();
+    dripsNow = countDrops(meta => meta.dewDrop);
     for (let n = 0; n < all.length; n++) {
         const b = all[n];
         const meta = b.customMeta;
-        if (meta && meta.dewDrop) dripsNow++;
         const bb = b.bounds;
         if (bb.max.x < px0 || bb.min.x > px1 || bb.max.y < py0 || bb.min.y > py1 || b.isSensor) continue;
         if (meta && (meta.consumed || meta.isFluid)) {
@@ -464,13 +463,13 @@ function condense(x0, y0, x1, y1, dir) {
             dew[i] -= DROP_STEAM;
             const px = (x + 0.5 + (physicsRandom() - 0.5) * 0.5) * CELL;
             const py = (y + 0.5 - dir * 0.15) * CELL;
-            const drop = makeFluidDrop(px, py, 'water', DRIP_R);
+            const drop = createDrop(px, py, 'water', DRIP_R);
             Object.assign(drop.customMeta, { derived: true, wasConsumed: true, dewDrop: true });
             fresh.push(drop);
         }
     }
     if (fresh.length > 0) {
-        worldAdd(fresh);
+        addDrops(fresh);
         gasStats.drips += fresh.length;
         dripsNow += fresh.length;
     }

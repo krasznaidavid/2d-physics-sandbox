@@ -21,6 +21,7 @@ import { bringBackEatenFixed, forgetFixedSwaps } from '../toys/holes/ground.js';
 import { showToast } from '../ui/toast.js';
 import { TOOL_META, selectTool } from '../ui/tools.js';
 import { carDefaults } from '../tools/car.js';
+import { bodiesAndDrops } from '../physics/drops/index.js';
 
 // Tools that never cost a piece and are always allowed
 const FREE_TOOLS = ['eraser'];
@@ -101,7 +102,7 @@ export function loadCustomLevel(def, levelId, prefix = '') {
 function startLevel(def, extra) {
     const meta = def.level;
     if (!deserializeScene(def)) return false; // also clears the canvas and turns gravity off
-    const bodies = Composite.allBodies(world).filter(b => !(b.customMeta && b.customMeta.isArenaBound));
+    const bodies = bodiesAndDrops().filter(b => !(b.customMeta && b.customMeta.isArenaBound));
     const hero = bodies.find(b => b.customMeta && b.customMeta.isHero) || null;
     beginChallenge({
         ...extra,
@@ -204,9 +205,9 @@ export function retryChallenge() {
     // back; then everything snaps back, cold. Walls and ground a hole ate (fixed, so not among the level's
     // moving pieces) are put back whole first.
     bringBackEatenFixed();
-    const derived = Composite.allBodies(world).filter(b => b.customMeta && b.customMeta.derived);
+    const derived = bodiesAndDrops().filter(b => b.customMeta && b.customMeta.derived);
     if (derived.length > 0) consumeBodies(derived, false);
-    const inWorld = new Set(Composite.allBodies(world));
+    const inWorld = new Set(bodiesAndDrops());
     const missing = c.levelBodies.filter(b => !inWorld.has(b));
     const comeBack = reviver(); // (what it sets: js/matter/state.js)
     c.levelBodies.forEach(b => comeBack(b.customMeta));
@@ -217,7 +218,7 @@ export function retryChallenge() {
     if (lostConstraints.length > 0) addJointsInOrder(lostConstraints);
     snappedRopes.length = 0; // (a snapped rope's ends falling away: drawing only, and its rope may be back)
     c.levelThrusters.forEach(t => { if (!state.thrusters.includes(t)) state.thrusters.push(t); });
-    resetMaterialState(Composite.allBodies(world));
+    resetMaterialState(bodiesAndDrops());
     resetAllPoses(); // the holes too: as they were placed
     c.solved = false;
     c.insideSteps = 0;

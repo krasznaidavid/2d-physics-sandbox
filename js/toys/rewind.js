@@ -16,6 +16,8 @@ import { addJointsInOrder } from '../physics/burning.js';
 import { gasSnapshot, restoreGas } from '../physics/gas.js';
 import { materialSnapshot, restoreMaterialSnapshot } from '../physics/materials.js';
 import { MOTION, motionKeeper, reviver } from '../matter/state.js';
+import { bodiesAndDrops } from '../physics/drops/index.js';
+import { bodiesJumped } from '../physics/drops/particles.js';
 
 export const REWIND_EVERY_STEPS = 2; // 30 snapshots per simulated second
 const REWIND_MAX = 300; // 10 seconds
@@ -35,7 +37,7 @@ export function recordRewindSnapshot() {
     if (!snapshotBodies || snapshotVersion !== worldVersion()) {
         // Snapshots share one body list until something is added or removed. Fixed things are left out,
         // except those that come and go like loose things (comesAndGoes)
-        snapshotBodies = Composite.allBodies(world).filter(comesAndGoes);
+        snapshotBodies = bodiesAndDrops().filter(comesAndGoes);
         snapshotVersion = worldVersion();
     }
     const bodies = snapshotBodies;
@@ -72,7 +74,7 @@ export function restoreRewindSnapshot(index) {
     const t = index - i0;
     const blend = t > 0.001 && next.bodies === snap.bodies;
 
-    const inWorld = new Set(Composite.allBodies(world));
+    const inWorld = new Set(bodiesAndDrops());
     const inSnap = new Set(snap.bodies);
     const revive = [];
     const banish = [];
@@ -111,7 +113,7 @@ export function restoreRewindSnapshot(index) {
     restoreFixedSwaps(snap.fixed);
     if (revive.length > 0) {
         // Joints and jelly springs come back with the bodies, if whatever they joined is there too
-        const present = new Set(Composite.allBodies(world));
+        const present = new Set(bodiesAndDrops());
         const joined = new Set(Composite.allConstraints(world));
         const back = [];
         revive.forEach(b => (b._lostConstraints || []).forEach(c => {
@@ -130,6 +132,7 @@ export function restoreRewindSnapshot(index) {
     restoreElectricSnapshot(snap.elec);
     const isBead = b => b.customMeta && b.customMeta.isJellyNode;
     if (revive.some(isBead) || banish.some(isBead)) refreshJellyMembers();
+    bodiesJumped(); // (the liquid's solver: they jumped here, they didn't sweep through it)
     snapshotBodies = null;
     state.trails.clear();
     state.rewindCursor = index;

@@ -12,7 +12,7 @@ python dev/serve.py 8000
 
 then open http://localhost:8000. Any static server works (`python -m http.server 8000` too), but `dev/serve.py`
 turns caching off, so a reload always runs the files as they are now, and it lets the level editor save the
-campaign's levels (see Editing the campaign's levels). There is no build step. Tone.js, Tailwind and Lucide icons load from CDNs, so you need an internet connection; Box2D, the physics engine, is in `vendor/`.
+campaign's levels (see Editing the campaign's levels). There is no build step. Tone.js, Tailwind and Lucide icons load from CDNs, so you need an internet connection; Box2D, the physics engine, and the liquid solver are in `vendor/`, as WebAssembly.
 
 ## Code layout
 
@@ -88,6 +88,15 @@ campaign's levels (see Editing the campaign's levels). There is no build step. T
   body or joint for each of the game's, `step.js` steps the world and writes where
   everything went back into the game's bodies, `contacts.js` turns Box2D's events into the game's contacts and
   impacts. `vendor/box2d3-wasm/` holds Box2D itself, as WebAssembly.
+- `js/physics/drops/`: the drops and grains (`docs/particle-liquids.md`). They are not Box2D bodies but particles of
+  a liquid solver of their own, written in C (`native/liquid/liquid.c`, LiquidFun's way: pressure, viscosity and
+  surface tension for the liquids, friction and rolling resistance for the grains) and built to WebAssembly in
+  `vendor/liquid/` by `python dev/build-liquid.py` (it needs wasi-sdk's clang; the built file is committed, so the
+  game itself has no build step). `index.js` is the one way the game makes, finds, counts and pushes drops
+  (`createDrop`, `allDrops`, `bodiesAndDrops`, `dropsNear`); `particles.js` runs the solver: each drop is a small
+  handle shaped like a body as far as the game reads one, its place and speed copied from the solver after every
+  step, and the bodies' shapes and poses go in before it. `js/dev/liquidlab/` and `dev/liquidlab-node.mjs` are its
+  lab (`fingerprints` under Node).
 - `js/scene/`: gravity and simulation controls, editing (undo, redo, clear, eraser), save/load and presets.
 - `js/input/`, `js/tools/`: pointer handling per tool, the Select tool (`select.js`) and its clipboard
   (`clipboard.js`: copy, cut, paste, duplicate; `select-frame.js`: the frame round the selection and its handles;
@@ -178,7 +187,9 @@ start-up check says what a new kind is missing.
   same pair, or a row whose function is missing, stop the game at start-up. Behaviour the game has only for one kind
   (lava's heat, coal's crumbs, a balloon's lift) is a flag or a number the code already reads: give it to the
   new kind and it behaves so too.
-- **A drop** touches `drops.js`, and today also the graphics card's liquid drawing: each drop has a colour
+- **A drop** touches `drops.js`, its entry in `KINDS` in `js/physics/drops/particles.js` (its index in the solver,
+  which has room for 16, its weight against water's, how thick it is, or for a grain its size), and today also the
+  graphics card's liquid drawing: each drop has a colour
   channel of its own (`glLayer`), and the twelve channels `js/render/liquids-gl.js` has room for (three field
   pictures of four) are all taken, so a thirteenth needs a fourth picture there. Its look is `liquidLook`;
   `js/render/liquids.js` draws the same look on the canvas where WebGL is missing.
@@ -414,7 +425,8 @@ sub-folder, open both versions as `<iframe>`s in one page and call `simTimes` on
   The Stress tests are big scenes for seeing how the game holds up (the same every time):
   - **Shape Avalanche**: about 500 mixed shapes rain over three rows of pegs and pile up.
   - **Brick Pyramid**: 465 bricks, 30 rows high, and a cannonball that rolls off a ramp into its side.
-  - **Liquid Flood**: about 1,500 drops of water pour down a ramp into a pool of wooden crates.
+  - **Liquid Flood**: about 5,000 drops of water, the most the game aims for: one block pours down a ramp into a
+    pool of wooden crates, another falls on the crates from above.
   - **Water, Lava & Sand**: about 2,000 drops fall into one funnel; the lava boils the water into steam and stone.
   - **Rope Curtain**: 26 ropes of 44 beads, and a wrecking ball on a rod that swings through them.
   - **Jelly Pile**: 48 jellies squeeze through a funnel.
@@ -564,7 +576,7 @@ since the world is wide; "Play upright anyway" carries on. The menus work either
   when knocked; a liquid leaves the nozzle as one jet, grains as a trickle. A light on the tank shows green while
   it pours, amber while it waits for physics and red once empty. While placing one, a dotted arc shows where the
   stream will go. With sound on, a pour trickles (water bright, oil thicker, lava a deep glug, sand a dry hiss).
-  At most 1500 dispensed drops are in the world at once: past that, dispensers wait.
+  At most 5,000 dispensed drops are in the world at once: past that, dispensers wait.
 - **Portals**: click twice for a linked orange and blue pair. Things come out at the speed they went in, jellies in one piece. The grab tool moves either end.
 - **Note blocks**: static bars that play a note when hit. Pitch follows the height on screen, or pick one.
 - **Acid and lava**: fluids that melt anything that moves. Walls, jelly and the challenge ball are safe. Things made
@@ -656,9 +668,8 @@ In the panel:
   hump, either way). **Tunnel** cuts a tunnel through Mountains and under a Volcano (on by default).
 - **Fill width** lays the chosen kind across the whole world in one click.
 
-Water, lava and sand are bodies like any other, so one landscape brings at most 350 drops, 150 of them loose
-sand, and at most 25 loose props. A pond too big for that fills from the bottom up and stops lower (an ice
-lake's slab comes down with it), and a toast says so. Once the world holds over 1500 drops, new terrain comes
+One landscape brings at most 1,000 drops, 400 of them loose sand, and at most 25 loose props. A pond too big for that fills from the bottom up and stops lower (an ice
+lake's slab comes down with it), and a toast says so. Once the world holds over 4,000 drops, new terrain comes
 dry.
 
 The ground takes heat like its material does (wooden ground burns, snow melts) but doesn't pass it on: a

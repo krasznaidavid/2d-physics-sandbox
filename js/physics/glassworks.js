@@ -32,7 +32,7 @@ import { BUDGETS } from '../matter/products.js';
 import { burstSparks, consumeBodies } from '../toys/common.js';
 import { bodyTime } from './body-utils.js';
 import { eatenDue, reshapeFromCells, scaleBody } from './burning.js';
-import { makeFluidDrop } from './fluids.js';
+import { addDrops, createDrop } from './drops/index.js';
 import { BREAK_STYLES, attachRough, centroidOf, polyArea } from './fracture.js';
 import { emitGas } from './gas.js';
 import { DT, thicknessOf } from './heat.js';
@@ -210,13 +210,13 @@ function sandTick(b, meta) {
     if (physicsRandom() < SAND_YIELD) {
         const drop = moltenDrop(b.position.x, b.position.y, (b.circleRadius || 3.6) * SAND_DROP, MOLTEN_HEAT);
         Body.setVelocity(drop, { x: b.velocity.x, y: b.velocity.y });
-        worldAdd(drop);
+        addDrops(drop);
     }
     consumeBodies([b], false);
 }
 
 function moltenDrop(x, y, r, heat) {
-    const drop = makeFluidDrop(x, y, MOLTEN_GLASS, r);
+    const drop = createDrop(x, y, MOLTEN_GLASS, r);
     Object.assign(drop.customMeta, { derived: true, wasConsumed: true, heat });
     madeDrops++;
     return drop;
@@ -399,7 +399,7 @@ function meltByCells(b, meta, mat) {
         const at = spots[Math.min(spots.length - 1, Math.floor(k * every + physicsRandom() * every))];
         const drop = moltenDrop(at.x, at.y, DROP_R, Math.max(heat, SETS + JOINS));
         Body.setVelocity(drop, vel);
-        worldAdd(drop);
+        addDrops(drop);
     }
     if (pieces.length > 0) pieces.reduce((a, p) => (p.area > a.area ? p : a)).customMeta.meltDue = keep;
 }
@@ -439,7 +439,7 @@ function giveOff(b, heat) {
     const drop = moltenDrop(x + (dx / d) * DROP_R, y + (dy / d) * DROP_R, DROP_R, Math.max(heat, SETS + JOINS));
     const spin = b.angularVelocity;
     Body.setVelocity(drop, { x: b.velocity.x - spin * dy, y: b.velocity.y + spin * dx });
-    worldAdd(drop);
+    addDrops(drop);
 }
 
 // ---- Rewind and Retry ----------------------------------------------------------------------------------------

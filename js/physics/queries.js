@@ -4,6 +4,7 @@ import { state } from '../core/state.js';
 import { WORLD } from '../core/view.js';
 import { pointInConvex } from './geometry.js';
 import { bandHits, convexOverlap } from './model/sat.js';
+import { bodiesAndDrops } from './drops/index.js';
 
 // ---- Hit tests: the game's own, so the rest of the game asks these and not the physics engine ----------
 
@@ -69,7 +70,7 @@ export function linkCollisionGroups(bodyA, bodyB) {
 
 // Find topmost user body under screen coordinates
 export function getUserBodyAtPoint(pt, includeStatic = true) {
-    const allBodies = Composite.allBodies(world);
+    const allBodies = bodiesAndDrops();
     for (let i = allBodies.length - 1; i >= 0; i--) {
         const b = allBodies[i];
         if (b.customMeta && b.customMeta.isArenaBound) continue;

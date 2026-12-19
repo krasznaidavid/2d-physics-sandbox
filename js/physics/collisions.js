@@ -6,6 +6,7 @@ import { onImpact } from './contacts.js';
 import { FLUID_TYPES, corrode, mixFluids, splashOf } from './fluids.js';
 import { materialImpact } from './materials.js';
 import { ringNoteBlock } from '../toys/notes.js';
+import { isDrop } from './drops/index.js';
 
 export const MAX_SPARKS = 400;
 
@@ -60,7 +61,7 @@ function hit(a, b, impact) {
     if (noteBlock) {
         const hitter = noteBlock === a ? b : a;
         const hitSpeed = noteBlock === a ? impact.speedB : impact.speedA;
-        const minSpeed = hitter.customMeta && hitter.customMeta.isFluid ? 3 : 0.8;
+        const minSpeed = isDrop(hitter) ? 3 : 0.8;
         if (hitSpeed > minSpeed) {
             ringNoteBlock(noteBlock, hitSpeed);
             if (noteBlock.customMeta.chime) ringChime(noteBlock);
@@ -69,7 +70,7 @@ function hit(a, b, impact) {
         playCollisionNote(impact.speed, impact.mass);
     }
 
-    const fluidOnFluid = metaA && metaA.isFluid && metaB && metaB.isFluid;
+    const fluidOnFluid = isDrop(a) && isDrop(b);
     if (!fluidOnFluid && impact.speed > 5.2 && state.particles.length < MAX_SPARKS && impact.point) {
         const pt = impact.point;
         const sparkColor = (metaA && metaA.color) || (metaB && metaB.color) || '#fde047';

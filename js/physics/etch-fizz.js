@@ -12,6 +12,7 @@ import { state } from '../core/state.js';
 import { FLAG, has } from '../matter/registry.js';
 import { toWorld } from './etch.js';
 import { upward } from './heat.js';
+import { allDrops } from './drops/index.js';
 
 // ---- The hiss ----------------------------------------------------------------------------------------------
 const HISS_FULL = 40; // px² eaten a step, in all, for the loudest hiss (a pour onto a slab: 10 to 90; one drop: 3)
@@ -55,7 +56,7 @@ let popsDue = 0; // the first of those not yet popped
 function lookForAcid() {
     if (state.stepCounter - acid.at < SURFACE_EVERY && state.stepCounter >= acid.at) return;
     acid.at = state.stepCounter;
-    const all = Composite.allBodies(world);
+    const all = allDrops();
     let n = 0;
     for (let i = 0; i < all.length; i++) {
         const b = all[i];

@@ -13,6 +13,7 @@ import {
 import { forgetContacts } from './contacts.js';
 import { destroyJoint, realizeJoint } from './joints.js';
 import { stepWorld } from './step.js';
+import { particleMoved } from '../drops/particles.js';
 import { b2, createWorld, renewWorld } from './world.js';
 import { Bodies } from '../model/bodies.js';
 import { Body as ModelBody } from '../model/body.js';
@@ -29,6 +30,7 @@ Object.defineProperty(Body, '_nextNonCollidingGroupId', {
 Object.assign(Body, {
     setPosition(body, position, updateVelocity) {
         ModelBody.setPosition(body, position, updateVelocity);
+        if (body.isParticle) return particleMoved(body);
         passOnTransform(body);
         if (updateVelocity) passOnVelocity(body);
     },
@@ -39,6 +41,7 @@ Object.assign(Body, {
     },
     translate(body, translation, updateVelocity) {
         ModelBody.translate(body, translation, updateVelocity);
+        if (body.isParticle) return particleMoved(body);
         passOnTransform(body);
         if (updateVelocity) passOnVelocity(body);
     },
@@ -52,10 +55,12 @@ Object.assign(Body, {
     },
     setVelocity(body, velocity) {
         ModelBody.setVelocity(body, velocity);
+        if (body.isParticle) return particleMoved(body);
         passOnVelocity(body);
     },
     setSpeed(body, speed) {
         ModelBody.setSpeed(body, speed);
+        if (body.isParticle) return particleMoved(body);
         passOnVelocity(body);
     },
     setAngularVelocity(body, velocity) {

@@ -26,6 +26,8 @@ import { heatStoreOf, thicknessOf } from './heat.js';
 import { isPulley } from './joint-bodies.js';
 import { cableMaterial, cableResistance, cableStore, coolCables, heatBeforeCooling, meltCable, ropeConducts, ropeWaits, warmCable } from './rope-cable.js';
 import { sparkBurst } from './sparks.js';
+import { bodiesAndDrops, isDrop } from './drops/index.js';
+import { eachDropPair } from './drops/particles.js';
 
 // ---- Numbers ----------------------------------------------------------------------------------------------------
 const R_CONTACT = 0.1; // the resistance where two things touch, against a compact piece of metal's 1
@@ -64,7 +66,7 @@ function conductsOf(b) {
     const m = b.customMeta;
     if (!m || m.consumed) return 0;
     if (m.lamp || (m.magnet && m.magnet.electric)) return 1; // (their resistance is their own: LAMP_R, COIL_R)
-    if (m.isFluid) {
+    if (isDrop(b)) {
         const c = CONDUCTS[idOf(m.fluidKind)];
         return c > 0 ? c : 0;
     }
@@ -718,6 +720,7 @@ export function stepElectricity(all) {
     edgeKeys.clear();
     // Branches: contacts, joints, fixed pairs
     eachContact(visitContact);
+    eachDropPair(visitContact);
     for (const c of Composite.allConstraints(world)) {
         if (c.customMeta && c.customMeta.generator) continue; // (a generator: its own branch, below)
         if (isPulley(c)) {
@@ -1130,7 +1133,7 @@ export function electricSnapshot() {
     const sigs = [...signatures];
     const group = rewindGroup('electric');
     const out = [];
-    for (const b of Composite.allBodies(world)) {
+    for (const b of bodiesAndDrops()) {
         const m = b.customMeta;
         if (!m || (m.volts === undefined && m.volts2 === undefined && !m.amps)) continue;
         const v = new Array(group.size);
@@ -1144,7 +1147,7 @@ export function electricSnapshot() {
 
 export function restoreElectricSnapshot(snap) {
     const group = rewindGroup('electric');
-    for (const b of Composite.allBodies(world)) {
+    for (const b of bodiesAndDrops()) {
         const m = b.customMeta;
         if (m && (m.volts !== undefined || m.volts2 !== undefined || m.amps)) group.blank(m);
     }
@@ -1168,7 +1171,7 @@ export function restoreElectricSnapshot(snap) {
 
 // Retry and a cleared canvas
 export function resetElectricity() {
-    for (const b of Composite.allBodies(world)) {
+    for (const b of bodiesAndDrops()) {
         const m = b.customMeta;
         if (!m) continue;
         delete m.volts;

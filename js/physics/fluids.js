@@ -1,12 +1,13 @@
 // Water, sand, acid, lava, ash, oil, tar and gunpowder particles, and how acid and lava melt things. (Molten
 // glass: glassworks.js; the fuels' fire: fuels.js.)
 import { playFxNote, playHiss } from '../audio/audio.js';
-import { Bodies, Body, Composite, REALISTIC_DENSITY, world, worldAdd } from '../core/engine.js';
+import { Body, Composite, world } from '../core/engine.js';
 import { state } from '../core/state.js';
 import { FLAG, has, kindOf } from '../matter/registry.js';
 import { FLUID_HINTS, FLUID_TYPES } from '../matter/tables.js';
-import { recordPoseSnapshot } from './body-utils.js';
+import { addDrops, allDrops, createDrop, isDrop } from './drops/index.js';
 import { eachContact } from './contacts.js';
+import { eachDropPair } from './drops/particles.js';
 import { acidBite, acidGone, acidMeetsAsh, shareSpent, spendAcid, thinAcid, wholeAreaOf } from './acid.js';
 import { acidMeltsIce, materialOf } from './materials.js';
 import { physicsRandom } from './random.js';
@@ -21,21 +22,8 @@ import { burstSparks, consumeBodies } from '../toys/common.js';
 // is a fuel; FLUID_HINTS the hint under the brush's button for the ones it pours (js/matter/tables.js).
 export { FLUID_HINTS, FLUID_TYPES };
 
-// One drop (or grain) of a fluid kind, not yet in the world. While gravity is off it hangs still in thick air.
-export function makeFluidDrop(x, y, kind, r, frictionAir = null) {
-    const type = FLUID_TYPES[kind];
-    const p = Bodies.circle(x, y, r, {
-        restitution: type.restitution,
-        friction: type.friction,
-        frictionStatic: type.frictionStatic,
-        density: REALISTIC_DENSITY * type.density,
-        frictionAir: frictionAir !== null ? frictionAir : state.gravityEnabled ? type.frictionAir : 0.12,
-        customMeta: type.fuel ? { color: type.color, isFluid: true, fluidKind: kind, radius: r, fuel: true } : { color: type.color, isFluid: true, fluidKind: kind, radius: r }
-    });
-    if (type.alwaysAwake) p.sleepThreshold = Infinity;
-    recordPoseSnapshot(p);
-    return p;
-}
+// Drops are made by the drop store (js/physics/drops/): makeFluidDrop is its createDrop, kept for the dev labs
+export { createDrop as makeFluidDrop };
 
 // The Liquid tool's drops at (x, y): the liquid's own count times the flow (state.fluidRate), at least one, and no
 // more than `most` (what is left of a level's pour). Returns how many it made.
@@ -49,10 +37,10 @@ export function spawnFluidParticles(x, y, most = Infinity) {
     for (let i = 0; i < count; i++) {
         const ox = x + (physicsRandom() - 0.5) * spread;
         const oy = y + (physicsRandom() - 0.5) * spread;
-        spawned.push(makeFluidDrop(ox, oy, kind, r));
+        spawned.push(createDrop(ox, oy, kind, r));
     }
     if (spawned.length > 0) {
-        worldAdd(spawned);
+        addDrops(spawned);
         state.actionHistory.push({ bodies: spawned, constraints: [] });
     }
     return spawned.length;
@@ -124,6 +112,7 @@ export function soakStep() {
     if (state.stepCounter % SOAK_EVERY !== 0 || !state.gravityEnabled || !anyCorrosive()) return;
     soaked.clear();
     eachContact(soakPair);
+    eachDropPair(soakPair); // (particle drops lying against each other: not in eachContact)
 }
 
 // The drops that have bitten each thing this pass: a drop bites a thing once a pass, however many of its parts it
@@ -140,7 +129,7 @@ function soakedYet(drop, b) {
 // Is there a drop of acid or lava in the world? Without one a pass does nothing (soakPair: only those eat, and
 // only acid mixes), and the contacts needn't be gone over: a pile has thousands
 function anyCorrosive() {
-    const all = Composite.allBodies(world);
+    const all = allDrops();
     for (let i = 0; i < all.length; i++) {
         const kind = all[i].customMeta && all[i].customMeta.fluidKind;
         if (kind && FLUID_TYPES[kind] && FLUID_TYPES[kind].corrosion) return true;
@@ -205,7 +194,7 @@ const MIX = {
 // The drop of sour water a thinned drop turns into, moving the way it was
 function sourWater(drop) {
     const r = drop.circleRadius || 4;
-    const d = makeFluidDrop(drop.position.x, drop.position.y, 'water', r, drop.frictionAir);
+    const d = createDrop(drop.position.x, drop.position.y, 'water', r);
     Object.assign(d.customMeta, { sour: true, derived: true, wasConsumed: true });
     Body.setVelocity(d, { x: drop.velocity.x, y: drop.velocity.y });
     return d;
@@ -214,7 +203,7 @@ function sourWater(drop) {
 export function processDissolves() {
     const list = [...state.pendingDissolve];
     state.pendingDissolve.clear();
-    const melted = list.filter(b => !(b.customMeta && b.customMeta.isFluid));
+    const melted = list.filter(b => !isDrop(b));
     const slag = [];
     melted.forEach(b => {
         burstSparks(b.position.x, b.position.y, 18, ['#d9f99d', '#a3e635', '#fde047', '#71717a'], 3);
@@ -229,6 +218,6 @@ export function processDissolves() {
         if (!b.customMeta.consumed) sour.push(sourWater(b));
     });
     consumeBodies(list, true);
-    if (sour.length > 0) worldAdd(sour);
-    if (slag.length > 0) worldAdd(slag);
+    if (sour.length > 0) addDrops(sour);
+    if (slag.length > 0) addDrops(slag);
 }

@@ -22,6 +22,7 @@ import { MAX_SPARKS } from '../../physics/collisions.js';
 import { addForce, addKick } from '../../physics/forces.js';
 import { consumeBodies } from '../common.js';
 import { horizonOf, lookSizeOf, powerOf, reachOf, spinOf } from './size.js';
+import { allDrops } from '../../physics/drops/index.js';
 
 // ---- The whirl ------------------------------------------------------------------------------------------
 const WHIRL_REACH = 6; // look sizes: how far from the core the whirl takes hold (228 px for a hole of strength 1)
@@ -263,7 +264,7 @@ function glow() {
 function drawOver(well) {
     if (!well.whirls || well.mode !== 'pull' || lowGraphics()) return;
     const hot = horizonOf(well) * HOT_REACH;
-    const all = Composite.allBodies(world);
+    const all = allDrops();
     let drawing = false;
     for (let i = 0; i < all.length; i++) {
         const b = all[i];

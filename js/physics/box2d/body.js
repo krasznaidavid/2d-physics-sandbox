@@ -45,17 +45,6 @@ function densityOfPart(body, part) {
     return r > 0 && part.area > 0 ? (density * part.area) / (Math.PI * r * r) : density;
 }
 
-// Grains and drops that hold a slope (sand, lava): Matter's static friction kept its piles standing, and
-// its many-sided circles rolled less than Box2D's true ones. Box2D has one friction, so they resist rolling
-// instead, by their static friction. Measured on a poured pile of sand (dev/compare.js): with none it
-// spreads to 59 px high and 470 wide, with this it stands 78 high and 330 wide (Matter: 77 and 280).
-const ROLLING_PER_STATIC_FRICTION = 0.045;
-
-function rollingOf(body) {
-    const meta = body.customMeta;
-    return meta && meta.isFluid && body.frictionStatic > 0 ? body.frictionStatic * ROLLING_PER_STATIC_FRICTION : 0;
-}
-
 // A static friction over 1 (tyres, rubber), in thousandths, for the friction mix (world.js); 0 for the rest
 function gripOf(body) {
     return body.frictionStatic > 1 ? BigInt(Math.round(body.frictionStatic * 1000)) : 0n;
@@ -65,7 +54,7 @@ function gripOf(body) {
 // the module: only what differs from the last body is written (the pieces of one bitten or broken body,
 // which come in a row, differ in little but where they are). What was last written into each:
 const bdNow = { type: null, damping: NaN, fixedRotation: null };
-const sdNow = { density: NaN, friction: NaN, restitution: NaN, rolling: NaN, grip: -1n, group: NaN, category: NaN, mask: NaN, sensor: null };
+const sdNow = { density: NaN, friction: NaN, restitution: NaN, grip: -1n, group: NaN, category: NaN, mask: NaN, sensor: null };
 let sdMaterial = null; // b2.shapeDef's material and filter: references into it (see world.js), never deleted
 let sdFilter = null;
 
@@ -88,8 +77,6 @@ function prepareShapeDef(body) {
     const m = sdMaterial;
     if (body.friction !== now.friction) m.friction = now.friction = body.friction;
     if (body.restitution !== now.restitution) m.restitution = now.restitution = body.restitution;
-    const rolling = rollingOf(body);
-    if (rolling !== now.rolling) m.rollingResistance = now.rolling = rolling;
     const grip = gripOf(body);
     if (grip !== now.grip) m.userMaterialId = now.grip = grip;
     const filter = body.collisionFilter;
@@ -215,6 +202,7 @@ export function realizeBody(body) {
     addShapes(body, rec);
     if (!isStatic) B.b2Body_UpdateMassFromShapes(id);
     listAdd(b2.bodies, body);
+    b2.listVersion++;
     // Its slot in the state buffer is its place in b2.bodies
     if (rec.slot < b2.stateSlots) {
         b2.states.Set(rec.slot, id);
@@ -236,6 +224,7 @@ export function destroyBody(body) {
     for (const c of rec.joints) forgetJoint(c);
     B.b2DestroyBody(rec.id);
     listRemove(b2.bodies, body);
+    b2.listVersion++;
     // The state buffer follows the list: the last body took this one's place (unless this was the last),
     // and the slot it left is empty
     const last = b2.bodies.length;

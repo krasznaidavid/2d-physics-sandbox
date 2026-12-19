@@ -6,10 +6,12 @@ import { Bodies, Body, Composite, Constraint, REALISTIC_DENSITY, world } from '.
 import { state } from '../core/state.js';
 import { recordPoseSnapshot } from '../physics/body-utils.js';
 import { createPrimitiveShape, createStrokeRigidBody } from '../physics/factories.js';
-import { FLUID_TYPES, makeFluidDrop } from '../physics/fluids.js';
+import { FLUID_TYPES } from '../physics/fluids.js';
+import { createDrop } from '../physics/drops/index.js';
 import { MATERIALS, applyMaterial } from '../physics/materials.js';
 import { GROUND_HALF, surfaceAt, tunnelHollow, tunnelPieces } from './generate.js';
 import { applySurface, surfaceColor } from './surfaces.js';
+import { countDrops } from '../physics/drops/index.js';
 
 export const GROUND_THICKNESS = GROUND_HALF * 2; // thick enough that fast wheels don't tunnel through
 export const GROUND_EPSILON = 2; // px the stroke may simplify away: hills stay round instead of angular
@@ -17,11 +19,11 @@ const CHUNK_POINTS = 25; // a stroke keeps at most 29 points, so long ground is 
 const MAX_CHUNKS = 5;
 const SLAB_THICKNESS = 12;
 
-// Drops are bodies like any other: a landscape brings at most this many, and none once the world already
+// A landscape brings at most this many drops, and none once the world already
 // holds a lot of fluid
-export const TERRAIN_DROP_BUDGET = 350;
-const GRAIN_BUDGET = 150; // of those, loose sand grains
-const WORLD_FLUID_LIMIT = 1500;
+export const TERRAIN_DROP_BUDGET = 1000;
+const GRAIN_BUDGET = 400; // of those, loose sand grains
+const WORLD_FLUID_LIMIT = 4000; // (so a landscape brought past this leaves the world near the game's 5,000)
 const BASE_SIZE = 14; // drops are sized like the liquid tool's at the default brush size (as kit.pool does)
 const PROP_BUDGET = 25; // loose props (rocks, crates, TNT, glass) per landscape
 const STRIP_THICKNESS = 10; // snow and rubber strips
@@ -165,9 +167,7 @@ function buildSlab(slab) {
 }
 
 function fluidsInWorld() {
-    let n = 0;
-    for (const b of Composite.allBodies(world)) if (b.customMeta && b.customMeta.isFluid && !b.customMeta.consumed) n++;
-    return n;
+    return countDrops(meta => !meta.consumed);
 }
 
 // A thin fixed strip lying on the ground, not filled under: snow along a mountain's peaks, rubber on a
@@ -475,7 +475,7 @@ export function buildTerrain(plan, surface) {
     if (grains.length + water.length > 0 && fluidsInWorld() > WORLD_FLUID_LIMIT) {
         note = 'The world already holds a lot of water and sand, so this one comes dry';
     } else {
-        drops = [...grains, ...water].map(p => makeFluidDrop(p.x, p.y, p.kind, dropRadius(p.kind)));
+        drops = [...grains, ...water].map(p => createDrop(p.x, p.y, p.kind, dropRadius(p.kind)));
         if (plan.partial) note = 'Big ponds are only partly filled, to keep the game smooth';
     }
     const bridge = plan.bridge ? buildBridge(plan.bridge) : null;
