@@ -17,10 +17,12 @@ that liquids behave like liquids, cost less, and can be many more.
   deep water squeezes and splashes are lively (see "Stage 1 results").
 - **Stage 2 done:** the drop store `js/physics/drops/`, on bodies, with every check unchanged (see "Stage 2
   results").
-- **Stage 3 built, on the branch `particle-water`:** water as particles in the game behind `?liquid=particles`
-  (see "Stage 3 results"). Without the flag nothing changes. The user has played the three levels whose saved
-  solutions fail with it and found them all solvable. What is left is the user's call: make particles the
-  default, and accept the named changes.
+- **Stage 3 done, on the branch `particle-water`:** water is particles **by default** since 2026-12-19, when the
+  user played it and said to make it so (see "Stage 3 results"). `?liquid=bodies` in the address brings back body
+  drops, as does a browser that can't load the solver. Stage 4 is next. **Merging:** `drop-store` and
+  `particle-water` go into `main` after the pulleys work lands, and then main's lab baselines (`dev/lab/`, ignored
+  by git, one set per checkout) are retaken with particles: the body-drop ones are kept in
+  `dev/lab/bodies-baselines/` here.
 
 ## Why, and what the prototype showed
 
@@ -553,7 +555,17 @@ as before: every check below gives `[]` after each part.
   150 (the column spreads over the floor) at up to 8.3. A settled pool: no hits either way.
 - **Speed** (PC): 2,500 drops cost 0.94 ms a step, 0.72 of it the solver.
 
-**Named changes, for the user:**
+**Particles by default** (2026-12-19, the user's word after the play-test):
+- `particlesOn` is on unless the address says `?liquid=bodies`, or the solver fails to load (then drops are bodies
+  and a warning is logged). `index.html` preloads the solver beside Box2D.
+- Every check with it on: only water differs (holelab's 14 water scenes, 4 level fingerprints, eleclab's 2 water
+  scenes, firelab's 14 scenes with water, acid or oil). Rewind: no errors, 26 clean and 62 same continuations (21
+  and 57 with body drops), only `preset:cradle` unexplained. The baselines of those labs were retaken with
+  particles (the body-drop ones kept in `dev/lab/bodies-baselines/`).
+- Four saved solutions failed and were re-solved with the level AI: Raft, Rising Tide, Round and Round, and Quench
+  (its hot glass cracks where the water lands, which particles move a little).
+
+**Named changes, accepted by the user with the switch:**
 1. **Water levels itself and carries pressure:** a raft floats a little differently; three saved solutions fail,
    the levels stay solvable.
 2. **Water is never faster than 23.2 px a step** (a drop width a sub-step, LiquidFun's guard against drops passing
@@ -665,7 +677,7 @@ Sand, ash, slag, gunpowder and cinders. LiquidFun's powder does not pile, and th
 6. **Rewind** with many drops: fewer snapshots, or a lower cap on drops?
 7. ~~Stage 1's gate~~ Passed 2026-12-19: the user liked the page and chose LiquidFun's own settings over the firm
    ones, deep-water squeeze and lively spray included (see "Stage 1 results").
-8. **Stage 3:** make particle water the default? With it come the named changes under "Stage 3 results".
+8. ~~Stage 3: make particle water the default?~~ Yes, 2026-12-19, with the named changes under "Stage 3 results".
 
 ## Not in this plan
 
