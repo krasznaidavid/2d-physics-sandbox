@@ -123,9 +123,11 @@ function crowded(x, y) {
     }
     return false;
 }
-// A drop put down inside a body (a pour across a wire): out to the nearest edge of the part it is in, as Box2D would
-// push a body drop out. (Inside a shape the solver has no side it came from, and throws it out hard.)
-const OUT = 0.5;              // px outside the edge
+// A drop put down inside a body or against it (a pour across a wire, meltwater beside its ice): out from the nearest
+// edge to where water rests off a surface, as Box2D would push a body drop out. (Inside a shape the solver has no side
+// it came from, and throws it out hard; closer than water rests, it pushes it off hard, and the body the other way:
+// meltwater would shove its ice away from the fire.)
+const OUT = 6.5;              // px from the edge (water rests 7 px off a wall)
 function pushOut(h) {
     const pos = h.position;
     const bodies = b2.bodies;
@@ -134,13 +136,13 @@ function pushOut(h) {
         for (let i = 0; i < bodies.length; i++) {
             const body = bodies[i];
             const bb = body.bounds;
-            if (body.isSensor || pos.x < bb.min.x || pos.x > bb.max.x || pos.y < bb.min.y || pos.y > bb.max.y) continue;
+            if (body.isSensor || pos.x < bb.min.x - OUT || pos.x > bb.max.x + OUT || pos.y < bb.min.y - OUT || pos.y > bb.max.y + OUT) continue;
             const parts = body.parts;
             for (let p = parts.length > 1 ? 1 : 0; p < parts.length; p++) {
                 const part = parts[p];
                 if (part.circleRadius > 0) {
                     const dx = pos.x - part.position.x, dy = pos.y - part.position.y, d = Math.hypot(dx, dy);
-                    if (d >= part.circleRadius) continue;
+                    if (d >= part.circleRadius + OUT) continue;
                     const ux = d > 1e-6 ? dx / d : 0, uy = d > 1e-6 ? dy / d : -1;
                     pos.x = part.position.x + ux * (part.circleRadius + OUT);
                     pos.y = part.position.y + uy * (part.circleRadius + OUT);
@@ -162,7 +164,7 @@ function pushOut(h) {
                     const sep = (pos.x - a.x) * nx + (pos.y - a.y) * ny;
                     if (sep > best) { best = sep; bx = nx; by = ny; }
                 }
-                if (best >= 0) continue;
+                if (best >= OUT) continue;
                 pos.x += bx * (OUT - best);
                 pos.y += by * (OUT - best);
                 moved = true;
@@ -504,10 +506,14 @@ export function eachDropPair(fn) {
 }
 
 // ---- Touches: a drop against a body, from the solver's last sub-step ----------------------------------------------
-// (A drop at rest stays about 7 px from a wall, its centre to the wall: the solver keeps water off shapes by its own
-// pressure. So a touch reaches a little past that, or water at rest would not touch what it lies on.)
-const TOUCH = 8.5;
-// One a drop and body (the closest of its shapes), within TOUCH of it. Read by
+// (The solver keeps water off shapes by its own pressure: a drop at rest stays about 7 px from a wall beside it, its
+// centre to the wall, and 7 to 9 px above what it lies on, the higher the thinner the water. So a touch reaches past
+// that, further below a drop than beside it: a drop in a corner by a wall, or under a thing's edge, doesn't touch
+// the thing beside it from as far as a drop lying on a thing touches what it lies on. A body drop's 4.2 px reach,
+// in the solver's terms.)
+const TOUCH_BELOW = 9;        // px: a shape under the drop (its normal within 60° of gravity)
+const TOUCH = 7.5;            // px: any other way
+// One a drop and body (the closest of its shapes), within its touch of it. Read by
 // physics/contacts.js: eachContact, contactPoints, touchingAny. Bodies that only sense (sensors) are not shapes to
 // the liquid, so they see no particle drops yet.
 const touchA = [], touchB = [], touchDepth = [], touchX = [], touchY = [];
@@ -527,6 +533,8 @@ function readTouches() {
     const nx = new Float32Array(buf, w.lq_ptr(P.touchNx), count), ny = new Float32Array(buf, w.lq_ptr(P.touchNy), count);
     const cw = new Float32Array(buf, w.lq_ptr(P.touchW), count);
     const bodies = b2.bodies, D = RADIUS * 2;
+    const gl = Math.hypot(gravityX, gravityY);
+    const downX = gl > 0 ? gravityX / gl : 0, downY = gl > 0 ? gravityY / gl : 1;
     nearest.clear();
     for (let c = 0; c < count; c++) {
         const slot = bs[c];
@@ -554,7 +562,7 @@ function readTouches() {
             hitY[k] = Y[di[c]] + ny[c] * d;
         }
         near.push(pair);
-        if (d > TOUCH) continue;
+        if (d > TOUCH && (d > TOUCH_BELOW || nx[c] * downX + ny[c] * downY < 0.5)) continue;
         const key = h._pid * MAX_BODIES + slot;
         const was = nearest.get(key);
         if (was !== undefined) {
