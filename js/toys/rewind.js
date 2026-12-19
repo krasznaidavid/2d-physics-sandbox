@@ -14,6 +14,7 @@ import { gasSnapshot, restoreGas } from '../physics/gas.js';
 import { materialSnapshot, restoreMaterialSnapshot } from '../physics/materials.js';
 import { MOTION, motionKeeper, reviver } from '../matter/state.js';
 import { bodiesAndDrops } from '../physics/drops/index.js';
+import { bodiesJumped } from '../physics/drops/particles.js';
 
 export const REWIND_EVERY_STEPS = 2; // 30 snapshots per simulated second
 const REWIND_MAX = 300; // 10 seconds
@@ -128,6 +129,7 @@ export function restoreRewindSnapshot(index) {
     restoreElectricSnapshot(snap.elec);
     const isBead = b => b.customMeta && b.customMeta.isJellyNode;
     if (revive.some(isBead) || banish.some(isBead)) refreshJellyMembers();
+    bodiesJumped(); // (the liquid's solver: they jumped here, they didn't sweep through it)
     snapshotBodies = null;
     state.trails.clear();
     state.rewindCursor = index;

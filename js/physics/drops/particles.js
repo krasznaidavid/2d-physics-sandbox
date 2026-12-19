@@ -36,7 +36,12 @@ const KINDS = {
     // (oil 0.55: lighter than water, so it floats; a little thick)
     oil: { index: 2, mass: 0.55 / 0.7, viscous: 0.1, tensile: false, powder: false },
     // (lava 1.8: it sinks under them all; thick, as the liquid lab tuned it)
-    lava: { index: 3, mass: 1.8 / 0.7, viscous: 0.35, tensile: false, powder: false }
+    lava: { index: 3, mass: 1.8 / 0.7, viscous: 0.35, tensile: false, powder: false },
+    // (tar 1.1: the thickest, and it holds to what it touches as if it were thicker still: Box2D's friction held a
+    // body drop of tar on a slope. Its pull towards what it touches is fuels.js's, as before.)
+    tar: { index: 4, mass: 1.1 / 0.7, viscous: 0.5, sticks: 1, tensile: false, powder: false },
+    // (molten glass 1.5: it floats on lava; thick as lava)
+    moltenGlass: { index: 5, mass: 1.5 / 0.7, viscous: 0.35, tensile: false, powder: false }
 };
 export const isParticleKind = kind => particlesOn && KINDS[kind] !== undefined;
 
@@ -63,7 +68,10 @@ let nextHandleId = 2e9;       // handles' ids, far from the bodies' (trails, set
 function start() {
     w = newLiquidInstance();
     w.lq_init(MAX_DROPS, 1600, 900, RADIUS, 0.1188, 2, 0.05, 0.25, 1, 0.2, 0.2, 0.5);
-    for (const k of Object.values(KINDS)) w.lq_set_kind(k.index, k.mass, k.viscous, k.tensile ? 1 : 0, k.powder ? 1 : 0);
+    for (const k of Object.values(KINDS)) {
+        w.lq_set_kind(k.index, k.mass, k.viscous, k.tensile ? 1 : 0, k.powder ? 1 : 0);
+        if (k.sticks) w.lq_set_sticks(k.index, k.sticks);
+    }
     w.lq_set(4, DROP_MASS);
     // The air slows a drop as it slows a body drop of water (its frictionAir: Box2D's linear damping)
     w.lq_set(17, FLUID_TYPES.water.frictionAir);
@@ -310,6 +318,15 @@ export function particleMoved(h) {
     Y[i] = h.position.y;
     VX[i] = h.velocity.x;
     VY[i] = h.velocity.y;
+}
+
+// Every body jumped to where it is (Rewind put the world back): the solver's next step starts each where it is,
+// rather than sweeping it there through the liquid. A sweep pushed the drops it crossed out of its way and took
+// their push back: a cinder swept through a pool of tar flew off at thousands of px a step.
+export function bodiesJumped() {
+    if (!w) return;
+    const n = Math.min(b2.bodies.length, MAX_BODIES);
+    for (let i = 0; i < n; i++) w.lq_body_reset(i);
 }
 
 // The shapes of every body in Box2D (but sensors), in the body's own frame, each on the body's slot

@@ -118,6 +118,7 @@ static i32 hits;
 static i32 K;
 static f32 kMass[MAXK], kInvMass[MAXK], kViscous[MAXK], share[MAXK * MAXK], pairViscous[MAXK * MAXK];
 static u8 kTensile[MAXK], kPowder[MAXK], kNoPressure[MAXK];
+static f32 kSticks[MAXK]; // how hard a kind holds to the shapes it touches (lq_set_sticks): 0 for most
 
 // Bodies: the pose the last step ended at (0) and this step's (1), speeds, mass, and the impulses given to them
 static i32 bodies;
@@ -203,6 +204,14 @@ void lq_set(i32 which, f32 v) {
         default: break;
     }
     for (i32 k = 0; k < K; k++) kInvMass[k] = 1 / (kMass[k] * dropMass);
+}
+
+// A sticky kind (tar): it is slowed to the speed of a shape it touches as a drop of viscosity `sticks` would be,
+// however thick it is between its own drops (viscosity near 1 there passes speeds back and forth until they blow up)
+EXPORT(lq_set_sticks)
+void lq_set_sticks(i32 k, f32 sticks) {
+    if (k < 0 || k >= MAXK) return;
+    kSticks[k] = sticks;
 }
 
 // A kind of drop: index k (in order from 0), its mass, viscosity, and whether it beads (tensile) or is a grain
@@ -569,7 +578,7 @@ void lq_solve(f32 dt) {
     for (i32 i = 0; i < n; i++) {
         weight[i] = 0;
         u8 k = kind[i];
-        if (kViscous[k] > 0) anyViscous = 1;
+        if (kViscous[k] > 0 || kSticks[k] > 0) anyViscous = 1;
         if (kTensile[k]) anyTensile = 1;
         if (kPowder[k]) anyPowder = 1;
     }
@@ -587,13 +596,19 @@ void lq_solve(f32 dt) {
         }
         for (i32 c = 0; c < B; c++) {
             i32 a = bi[c], body = bbody[c], k = kind[a];
-            f32 s = kViscous[k];
+            f32 s = kViscous[k] > kSticks[k] ? kViscous[k] : kSticks[k];
             if (s == 0) continue;
             f32 f = minf(s * bw[c], 1), ux, uy;
             surfaceSpeed(body, x[a], y[a], &ux, &uy);
             // (shared with the body by their masses, as the pressure is: a light body among heavy drops given the
-            // drop's whole change at once was thrown faster each sub-step, lava with it)
-            f32 dvx = -f * (vx[a] - ux), dvy = -f * (vy[a] - uy), invBody = body >= 0 && body < bodies ? bInvM[body] : 0;
+            // drop's whole change at once was thrown faster each sub-step, lava with it. The body's share counts how
+            // easily it turns about the drop as well, the most it can (along any way): a small piece in tar, given the
+            // share its mass alone allowed, spun faster each sub-step until the drops round it flew off)
+            f32 dvx = -f * (vx[a] - ux), dvy = -f * (vy[a] - uy), invBody = 0;
+            if (body >= 0 && body < bodies && bInvM[body] > 0) {
+                f32 rx = x[a] - tcx[body], ry = y[a] - tcy[body];
+                invBody = bInvM[body] + bInvI[body] * (rx * rx + ry * ry);
+            }
             if (invBody > 0) {
                 f32 share = kInvMass[k] / (kInvMass[k] + invBody);
                 dvx *= share; dvy *= share;
