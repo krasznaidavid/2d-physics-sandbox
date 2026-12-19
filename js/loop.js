@@ -46,6 +46,7 @@ import { applyGravityWells, swallowIntoWells } from './toys/wells.js';
 import { drawLoupe, loupeActive } from './ui/loupe.js';
 import { sceneStatus } from './render/scene-gl.js';
 import { bodiesAndDrops } from './physics/drops/index.js';
+import { stepParticles } from './physics/drops/particles.js';
 
 // Refresh-rate independent fixed-timestep simulation loop
 const FIXED_DT = 1000 / 60;
@@ -79,6 +80,7 @@ export function physicsStep() {
     stepSoftBodies();
     stepBlasts();
     Engine.update(engine, FIXED_DT);
+    stepParticles(engine);
     if (state.portals.length > 0 || state.attractors.length > 0) {
         const bodies = bodiesAndDrops();
         const constrained = collectConstrainedBodies();

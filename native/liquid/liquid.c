@@ -80,7 +80,7 @@ static void *alloc(u32 bytes) {
 #define CIRCLE 1
 
 static i32 maxDrops, n, steps, iterations;
-static f32 width, height, gravity, pressure, maxPressure, damping, tensionPressure, tensionNormal, powderStrength;
+static f32 width, height, gravity, gravityX, pressure, maxPressure, damping, tensionPressure, tensionNormal, powderStrength;
 static f32 D, inv, ox, oy;
 static i32 cols, rows, cells;
 
@@ -142,7 +142,7 @@ static void setShapesEmpty(void);
 EXPORT(lq_init)
 void lq_init(i32 max, f32 w, f32 h, f32 r, f32 g, i32 iters, f32 press, f32 maxPress, f32 damp, f32 tensP, f32 tensN, f32 powder) {
     heapTop = (u32)&__heap_base;
-    maxDrops = max; width = w; height = h; gravity = g; iterations = iters;
+    maxDrops = max; width = w; height = h; gravity = g; gravityX = 0; iterations = iters;
     pressure = press; maxPressure = maxPress; damping = damp; tensionPressure = tensP; tensionNormal = tensN; powderStrength = powder;
     D = r * 2; inv = 1 / D;
     n = 0; steps = 0; contacts = 0; bodyContacts = 0; overflow = 0; hits = 0; bodies = 0;
@@ -192,6 +192,8 @@ void lq_set(i32 which, f32 v) {
         case 12: limitWeight = v; break;
         case 13: limitRelax = v; break;
         case 14: limitSpeed = v; break;
+        case 15: gravityX = v; break;   // (the game's gravity can point any way: 15 across, 16 down)
+        case 16: gravity = v; break;
         default: break;
     }
     for (i32 k = 0; k < K; k++) kInvMass[k] = 1 / (kMass[k] * dropMass);
@@ -401,6 +403,18 @@ i32 lq_add(f32 px, f32 py, f32 pvx, f32 pvy, i32 k) {
 EXPORT(lq_clear)
 void lq_clear(void) { n = 0; steps = 0; nextId = 0; }
 
+// Takes away the drop at index i (its place in the arrays now): the last drop takes its place
+EXPORT(lq_remove_at)
+void lq_remove_at(i32 i) {
+    if (i < 0 || i >= n) return;
+    i32 m = --n;
+    x[i] = x[m]; y[i] = y[m]; vx[i] = vx[m]; vy[i] = vy[m]; sp[i] = sp[m]; kind[i] = kind[m]; dropId[i] = dropId[m];
+}
+
+// The next id lq_add gives (the game numbers its drops' objects by id), and setting it (a reload of saved drops)
+EXPORT(lq_next_id)
+i32 lq_next_id(void) { return nextId; }
+
 // ---- A step's parts ---------------------------------------------------------------------------------------------
 
 // Puts the drops in the order of their grid cells (a counting sort), so the drops of a cell lie together
@@ -605,7 +619,8 @@ void lq_solve(f32 dt) {
         }
     }
 
-    const f32 g = gravity * dt;
+    const f32 g = gravity * dt, gx = gravityX * dt;
+    if (gx != 0) for (i32 i = 0; i < n; i++) vx[i] += gx;
     for (i32 i = 0; i < n; i++) vy[i] += g;
 
     // Static pressure (LiquidFun's b2_staticPressureParticle): a pressure each drop keeps from step to step and
@@ -972,6 +987,11 @@ u32 lq_ptr(i32 which) {
         case 12: return (u32)sp;
         case 13: return (u32)sBody;
         case 14: return (u32)dropId;
+        case 15: return (u32)bi;      // the last sub-step's drop-on-shape touches: the drop's index,
+        case 16: return (u32)bbody;   // the body (-1: a shape fixed in the world),
+        case 17: return (u32)bnx;     // the normal from the drop into the shape,
+        case 18: return (u32)bny;
+        case 19: return (u32)bw;      // and how close (1 touching at the centre, 0 at a diameter)
         default: return 0;
     }
 }

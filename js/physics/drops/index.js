@@ -1,7 +1,7 @@
-// The drop store (docs/particle-liquids.md, stage 2): the one way the game makes, finds, counts, pushes and lists drops
-// (the liquid and grain kinds of js/matter/drops.js). Today every drop is a Box2D circle body in the world list, and
-// this is that backend alone: each call does what the code it replaced did, to the last bit. Stage 3 puts a second
-// backend, the particle solver, behind the same calls.
+// The drop store (docs/particle-liquids.md, stages 2 and 3): the one way the game makes, finds, counts, pushes and
+// lists drops (the liquid and grain kinds of js/matter/drops.js). It has two backends: Box2D circle bodies in the
+// world list, and the particle solver (particles.js), for the kinds it takes, and only with ?liquid=particles. A
+// particle drop is a handle shaped like a drop body; it is not in the world list, but allDrops() has it.
 //
 // A drop is a body whose customMeta has isFluid (its kind in fluidKind; fuel drops also have fuel). Code that loops
 // over every body and means "and the drops too" (pushes, sweeps, the eraser) takes its list from bodiesAndDrops(), so
@@ -11,6 +11,7 @@ import { state } from '../../core/state.js';
 import { FLUID_TYPES } from '../../matter/tables.js';
 import { recordPoseSnapshot } from '../body-utils.js';
 import { addDrag, addForce, addKick } from '../forces.js';
+import { isParticleKind, makeParticle, particleHandles, particleVersion } from './particles.js';
 
 export const isDrop = b => !!(b && b.customMeta && b.customMeta.isFluid);
 
@@ -21,6 +22,7 @@ export function createDrop(x, y, kind, r, frictionAir = null, opts = null) {
     const type = FLUID_TYPES[kind];
     const meta = type.fuel ? { color: type.color, isFluid: true, fluidKind: kind, radius: r, fuel: true } : { color: type.color, isFluid: true, fluidKind: kind, radius: r };
     if (opts && opts.meta) Object.assign(meta, opts.meta);
+    if (isParticleKind(kind)) return makeParticle(x, y, kind, r, meta);
     const p = Bodies.circle(x, y, r, {
         restitution: type.restitution,
         friction: type.friction,
@@ -46,12 +48,16 @@ export function bodiesAndDrops() {
 }
 
 // The drops in the world, in the world's order (a list kept until something comes or goes: don't change it)
-let dropsVersion = -1, drops = [];
+// (particle drops after the bodies, in the order they came)
+let dropsVersion = -1, particlesFor = -1, drops = [];
 export function allDrops() {
-    const v = worldVersion();
-    if (v !== dropsVersion) {
+    const v = worldVersion(), pv = particleVersion();
+    if (v !== dropsVersion || pv !== particlesFor) {
         dropsVersion = v;
+        particlesFor = pv;
         drops = Composite.allBodies(world).filter(isDrop);
+        const handles = particleHandles();
+        if (handles.length > 0) drops = drops.concat(handles);
     }
     return drops;
 }

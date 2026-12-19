@@ -215,6 +215,7 @@ export function realizeBody(body) {
     addShapes(body, rec);
     if (!isStatic) B.b2Body_UpdateMassFromShapes(id);
     listAdd(b2.bodies, body);
+    b2.listVersion++;
     // Its slot in the state buffer is its place in b2.bodies
     if (rec.slot < b2.stateSlots) {
         b2.states.Set(rec.slot, id);
@@ -236,6 +237,7 @@ export function destroyBody(body) {
     for (const c of rec.joints) forgetJoint(c);
     B.b2DestroyBody(rec.id);
     listRemove(b2.bodies, body);
+    b2.listVersion++;
     // The state buffer follows the list: the last body took this one's place (unless this was the last),
     // and the slot it left is empty
     const last = b2.bodies.length;
