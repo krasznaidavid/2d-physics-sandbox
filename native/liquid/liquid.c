@@ -103,6 +103,8 @@ static f32 limitSpeed = 1.0f;    // share of the correction that becomes speed (
 static i32 *cellStart, *cursor, *cellOf, *sCell, *dropId, *sDropId;
 static i32 nextId;
 static f32 *x, *y, *vx, *vy, *sx, *sy, *svx, *svy, *sp, *ssp, *weight, *accum, *ax, *ay;
+static f32 *clk, *sclk;   // each drop's clock: the part of a step it lives through (slowed time near a hole), 1 elsewhere
+static i32 anyClock;      // some drop's clock isn't 1 (lq_set 18, from the game)
 static u8 *kind, *skind;
 
 static i32 capC, contacts, overflow;
@@ -143,7 +145,7 @@ static void setShapesEmpty(void);
 EXPORT(lq_init)
 void lq_init(i32 max, f32 w, f32 h, f32 r, f32 g, i32 iters, f32 press, f32 maxPress, f32 damp, f32 tensP, f32 tensN, f32 powder) {
     heapTop = (u32)&__heap_base;
-    maxDrops = max; width = w; height = h; gravity = g; gravityX = 0; airDrag = 0; iterations = iters;
+    maxDrops = max; width = w; height = h; gravity = g; gravityX = 0; airDrag = 0; anyClock = 0; iterations = iters;
     pressure = press; maxPressure = maxPress; damping = damp; tensionPressure = tensP; tensionNormal = tensN; powderStrength = powder;
     D = r * 2; inv = 1 / D;
     n = 0; steps = 0; contacts = 0; bodyContacts = 0; overflow = 0; hits = 0; bodies = 0;
@@ -157,6 +159,7 @@ void lq_init(i32 max, f32 w, f32 h, f32 r, f32 g, i32 iters, f32 press, f32 maxP
     x = NEW(f32, max); y = NEW(f32, max); vx = NEW(f32, max); vy = NEW(f32, max); sp = NEW(f32, max);
     sx = NEW(f32, max); sy = NEW(f32, max); svx = NEW(f32, max); svy = NEW(f32, max); ssp = NEW(f32, max);
     kind = NEW(u8, max); skind = NEW(u8, max);
+    clk = NEW(f32, max); sclk = NEW(f32, max);
     cellOf = NEW(i32, max); sCell = NEW(i32, max);
     dropId = NEW(i32, max); sDropId = NEW(i32, max); nextId = 0;
     weight = NEW(f32, max); accum = NEW(f32, max); ax = NEW(f32, max); ay = NEW(f32, max);
@@ -196,6 +199,7 @@ void lq_set(i32 which, f32 v) {
         case 15: gravityX = v; break;   // (the game's gravity can point any way: 15 across, 16 down)
         case 16: gravity = v; break;
         case 17: airDrag = v; break;
+        case 18: anyClock = v != 0; break;
         default: break;
     }
     for (i32 k = 0; k < K; k++) kInvMass[k] = 1 / (kMass[k] * dropMass);
@@ -398,7 +402,7 @@ EXPORT(lq_add)
 i32 lq_add(f32 px, f32 py, f32 pvx, f32 pvy, i32 k) {
     if (n >= maxDrops) return -1;
     i32 i = n++;
-    x[i] = px; y[i] = py; vx[i] = pvx; vy[i] = pvy; kind[i] = (u8)k; sp[i] = 0; dropId[i] = nextId++;
+    x[i] = px; y[i] = py; vx[i] = pvx; vy[i] = pvy; kind[i] = (u8)k; sp[i] = 0; clk[i] = 1; dropId[i] = nextId++;
     return dropId[i];
 }
 
@@ -410,7 +414,7 @@ EXPORT(lq_remove_at)
 void lq_remove_at(i32 i) {
     if (i < 0 || i >= n) return;
     i32 m = --n;
-    x[i] = x[m]; y[i] = y[m]; vx[i] = vx[m]; vy[i] = vy[m]; sp[i] = sp[m]; kind[i] = kind[m]; dropId[i] = dropId[m];
+    x[i] = x[m]; y[i] = y[m]; vx[i] = vx[m]; vy[i] = vy[m]; sp[i] = sp[m]; kind[i] = kind[m]; clk[i] = clk[m]; dropId[i] = dropId[m];
 }
 
 // The next id lq_add gives (the game numbers its drops' objects by id), and setting it (a reload of saved drops)
@@ -433,12 +437,12 @@ void lq_sort(void) {
     for (i32 c = 0; c <= cells; c++) cursor[c] = cellStart[c];
     for (i32 i = 0; i < n; i++) {
         i32 c = cellOf[i], k = cursor[c]++;
-        sx[k] = x[i]; sy[k] = y[i]; svx[k] = vx[i]; svy[k] = vy[i]; ssp[k] = sp[i]; skind[k] = kind[i]; sCell[k] = c;
+        sx[k] = x[i]; sy[k] = y[i]; svx[k] = vx[i]; svy[k] = vy[i]; ssp[k] = sp[i]; skind[k] = kind[i]; sclk[k] = clk[i]; sCell[k] = c;
         sDropId[k] = dropId[i];
     }
     f32 *t;
     t = x; x = sx; sx = t;   t = y; y = sy; sy = t;   t = vx; vx = svx; svx = t;   t = vy; vy = svy; svy = t;
-    t = sp; sp = ssp; ssp = t;
+    t = sp; sp = ssp; ssp = t;   t = clk; clk = sclk; sclk = t;
     u8 *tk = kind; kind = skind; skind = tk;
     i32 *tc = cellOf; cellOf = sCell; sCell = tc;
     tc = dropId; dropId = sDropId; sDropId = tc;
@@ -621,13 +625,22 @@ void lq_solve(f32 dt) {
         }
     }
 
-    if (airDrag > 0) {
-        const f32 keep = 1 - airDrag * dt;
-        for (i32 i = 0; i < n; i++) { vx[i] *= keep; vy[i] *= keep; }
-    }
     const f32 g = gravity * dt, gx = gravityX * dt;
-    if (gx != 0) for (i32 i = 0; i < n; i++) vx[i] += gx;
-    for (i32 i = 0; i < n; i++) vy[i] += g;
+    if (anyClock) {
+        // A slowed drop meets the air and gravity for only its part of the step (as a slowed body does)
+        for (i32 i = 0; i < n; i++) {
+            const f32 c = clk[i], keep = 1 - airDrag * dt * c;
+            vx[i] = vx[i] * keep + gx * c;
+            vy[i] = vy[i] * keep + g * c;
+        }
+    } else {
+        if (airDrag > 0) {
+            const f32 keep = 1 - airDrag * dt;
+            for (i32 i = 0; i < n; i++) { vx[i] *= keep; vy[i] *= keep; }
+        }
+        if (gx != 0) for (i32 i = 0; i < n; i++) vx[i] += gx;
+        for (i32 i = 0; i < n; i++) vy[i] += g;
+    }
 
     // Static pressure (LiquidFun's b2_staticPressureParticle): a pressure each drop keeps from step to step and
     // relaxes toward the weighted mean of its neighbours' plus its own crowding, so the bottom of a pool bears the
@@ -893,7 +906,8 @@ void lq_collide(f32 dt) {
 
 EXPORT(lq_move)
 void lq_move(f32 dt) {
-    for (i32 i = 0; i < n; i++) { x[i] += vx[i] * dt; y[i] += vy[i] * dt; }
+    if (anyClock) for (i32 i = 0; i < n; i++) { x[i] += vx[i] * dt * clk[i]; y[i] += vy[i] * dt * clk[i]; }
+    else for (i32 i = 0; i < n; i++) { x[i] += vx[i] * dt; y[i] += vy[i] * dt; }
 }
 
 // Drops that left the world for good
@@ -904,7 +918,7 @@ void lq_cull(void) {
     for (i32 i = 0; i < m; i++) {
         if (x[i] > left && x[i] < right && y[i] < bottom && y[i] == y[i]) continue;
         m--;
-        x[i] = x[m]; y[i] = y[m]; vx[i] = vx[m]; vy[i] = vy[m]; sp[i] = sp[m]; kind[i] = kind[m]; dropId[i] = dropId[m];
+        x[i] = x[m]; y[i] = y[m]; vx[i] = vx[m]; vy[i] = vy[m]; sp[i] = sp[m]; kind[i] = kind[m]; clk[i] = clk[m]; dropId[i] = dropId[m];
         i--;
     }
     n = m;
@@ -1001,6 +1015,7 @@ u32 lq_ptr(i32 which) {
         case 20: return (u32)ca;      // the last sub-step's drop pairs: one drop's index,
         case 21: return (u32)cb;      // the other's,
         case 22: return (u32)cw;      // and how close (1 at the same place, 0 a diameter apart)
+        case 23: return (u32)clk;     // each drop's clock (lq_set 18 turns them on)
         default: return 0;
     }
 }

@@ -33,7 +33,7 @@ const MAX_DROPS = 20000;
 const BODY_IN = 11;
 const MAX_BODIES = 2048;
 // lq_ptr's arrays
-const P = { x: 0, y: 1, vx: 2, vy: 3, kind: 4, bodyIn: 9, impulse: 10, id: 14, touchDrop: 15, touchBody: 16, touchNx: 17, touchNy: 18, touchW: 19, pairA: 20, pairB: 21, pairW: 22 };
+const P = { x: 0, y: 1, vx: 2, vy: 3, kind: 4, bodyIn: 9, impulse: 10, id: 14, touchDrop: 15, touchBody: 16, touchNx: 17, touchNy: 18, touchW: 19, pairA: 20, pairB: 21, pairW: 22, clock: 23 };
 
 let w = null;                 // the solver's exports, made on the first particle drop
 let buffer = null, X, Y, VX, VY, ID, IMP, IN;
@@ -362,6 +362,23 @@ function passBodies() {
 }
 
 // The game's pushes on handles since the last step (forces.js: force, kicks, drags), and its own air
+// Each drop's clock (body.timeScale: holes/time.js slows time near a hole), into the solver while any drop's isn't 1
+let clocksOn = false;
+function passClocks() {
+    let any = false;
+    for (let k = 0; k < handles.length; k++) if (handles[k].timeScale !== 1) { any = true; break; }
+    if (!any && !clocksOn) return;
+    const clock = new Float32Array(w.memory.buffer, w.lq_ptr(P.clock), MAX_DROPS);
+    for (let k = 0; k < handles.length; k++) {
+        const h = handles[k], i = h._i;
+        if (i >= 0 && ID[i] === h._pid) clock[i] = h.timeScale;
+    }
+    if (any !== clocksOn) {
+        clocksOn = any;
+        w.lq_set(18, any ? 1 : 0);
+    }
+}
+
 function passPushes() {
     for (let k = 0; k < handles.length; k++) {
         const h = handles[k];
@@ -402,6 +419,7 @@ export function stepParticles(engine) {
     if (waiting.length > 0) letIn();
     passBodies();
     passPushes();
+    passClocks();
     w.lq_step(1);
     views();
     // The drops' pushes on the bodies: a kick for the push (forces.js addKick's way), Box2D's own for the turn
