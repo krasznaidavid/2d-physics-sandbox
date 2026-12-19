@@ -61,7 +61,7 @@ export function worldGenerators() {
     return generators;
 }
 
-// A list holding particle drops' handles (physics/drops/particles.js, only with ?liquid=particles): those go to the
+// A list holding particle drops' handles (physics/drops/particles.js, unless ?liquid=bodies): those go to the
 // liquid, the rest to the world. (Without particles the list goes through untouched.)
 function parted(things, into) {
     if (!particlesOn || !Array.isArray(things)) return things && things.isParticle ? (into([things]), []) : things;

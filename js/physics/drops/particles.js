@@ -1,6 +1,7 @@
 // The drop store's particle backend (docs/particle-liquids.md, stage 3): drops of the kinds in PARTICLE_KINDS are
-// not Box2D bodies but particles of the liquid solver (native/liquid/liquid.c, vendor/liquid/). Only with
-// ?liquid=particles in the address for now; without it nothing here runs and every drop is a body, as before.
+// not Box2D bodies but particles of the liquid solver (native/liquid/liquid.c, vendor/liquid/). On by default since
+// 2026-12-19 (stage 3's play-test); ?liquid=bodies in the address turns it off, and then nothing here runs and every
+// drop is a body, as before. So does a browser that can't load the solver.
 //
 // Each particle drop has a small object the rest of the game holds, shaped like a drop body as far as the game
 // reads one (position, velocity, circleRadius, customMeta, id, mass, force...): a handle. Its place and speed are
@@ -16,8 +17,15 @@ import { box2d as B } from '../box2d/load.js';
 import { PER_SECOND, b2 } from '../box2d/world.js';
 import { FLUID_TYPES } from '../../matter/tables.js';
 
-export const particlesOn = typeof location !== 'undefined' && new URLSearchParams(location.search).get('liquid') === 'particles';
-if (particlesOn) await loadLiquid();
+export let particlesOn = typeof location !== 'undefined' && new URLSearchParams(location.search).get('liquid') !== 'bodies';
+if (particlesOn) {
+    try {
+        await loadLiquid();
+    } catch (e) {
+        console.warn('The liquid solver did not load: drops are bodies', e);
+        particlesOn = false;
+    }
+}
 
 // The kinds that are particles, and their index in the solver (with its mass relative to water's, viscosity,
 // beading and grain flags)

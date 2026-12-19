@@ -1,6 +1,6 @@
 // The drop store (docs/particle-liquids.md, stages 2 and 3): the one way the game makes, finds, counts, pushes and
 // lists drops (the liquid and grain kinds of js/matter/drops.js). It has two backends: Box2D circle bodies in the
-// world list, and the particle solver (particles.js), for the kinds it takes, and only with ?liquid=particles. A
+// world list, and the particle solver (particles.js), for the kinds it takes, unless ?liquid=bodies. A
 // particle drop is a handle shaped like a drop body; it is not in the world list, but allDrops() has it.
 //
 // A drop is a body whose customMeta has isFluid (its kind in fluidKind; fuel drops also have fuel). Code that loops
