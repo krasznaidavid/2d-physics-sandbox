@@ -26,6 +26,9 @@ that liquids behave like liquids, cost less, and can be many more.
 - **Stage 4 done, on the branch `particle-kinds`** (from `particle-water`): acid, oil, lava, tar and molten glass
   are particles (see "Stage 4 results"). The lab baselines in this worktree are retaken with stage 4. Whether it
   goes into main with `particle-water` is the user's call at merge time.
+- **Stage 5 done, and its gate passed, on the branch `particle-grains`** (from `particle-kinds`): sand, gunpowder,
+  ash, slag and cinders are particles, and pile within 15% of body grains (see "Stage 5 results"). Three sand levels
+  are still to be played. It goes into main with the others, or not, at merge time.
 
 ## Why, and what the prototype showed
 
@@ -674,6 +677,62 @@ Sand, ash, slag, gunpowder and cinders. LiquidFun's powder does not pile, and th
   trail, ash that drifts.
 - **Go on only if** it matches within 15%. Otherwise the grains stay Box2D bodies for good: they already meet
   particle liquids as bodies, and the store hides which is which.
+
+#### Stage 5 results (2026-12-19)
+
+**The gate passed**, on the branch `particle-grains` (from `particle-kinds`): sand, gunpowder, ash, slag and cinders
+are particles. The grain model in the solver (`native/liquid/liquid.c`, `grainStep`):
+- Grains are discs that spin. Two touching grains, or a grain and a shape, push apart only as far as needed to stop
+  closing (no overlap, a contact counted ahead as Box2D's speculative ones), and hold by Coulomb friction (up to the
+  friction times that push), with the spin counted in the sliding. Rolling is held back by a rolling resistance, as
+  Box2D's was for body grains. Each contact starts from the impulse it ended the last step with (warm starting, by
+  the drops' ids). Overlaps are undone by moving the grains, not by speed that stays with them.
+- Grains take two steps of their own in each of the liquid's sub-steps: landings spread a heap flat when they were
+  met in one (63 px high and 412 wide against bodies' 76 and 348). Only the pairs that can touch in a step are
+  solved: the liquid's neighbours (within a drop's diameter) are mostly not touching, and this halves the cost.
+- The liquid's pressure, its damping and its push on bodies leave grains out; each kind carries its own air drag
+  (ash drifts), friction, rolling resistance and weight from its body settings. Rolling resistance is three times
+  Box2D's: with Box2D's own, heaps came out a sixth too flat.
+- The fingerprints of the liquids are unchanged.
+
+Against body grains (dev/compare.js's pour: 400 grains, 40 rows from 300 px up; three pours averaged):
+
+| | Particles: height, width | Bodies | |
+|---|---|---|---|
+| Sand | 72, 369 | 76, 348 | -6%, +6% |
+| Gunpowder | 68, 377 | 77, 346 | -12%, +9% |
+| Slag | 59, 333 | 64, 319 | -7%, +4% |
+| Cinders (one pour) | 55, 277 | 60, 259 | -9%, +7% |
+
+- **Gunpowder trail** (firelab powder-trail): stays two grains deep and burns along at the same speed, grain for
+  grain.
+- **Ash** (pile-lava): rises in the plume and drifts down as body ash did (about 600 to 700 px up, 0.2 to 0.3 px a
+  step); 41 grains aloft at 30 s, 24 as bodies (the lava burns differently as particles: stage 4).
+- **Cost:** 1,000 grains settled in a heap, 0.6 ms a step in the solver (Node); Box2D's body grains 0.6 ms in the
+  game. Water's 1,000 drops: 0.1 ms. Grains are no cheaper as particles; they are as cheap.
+
+What else it needed:
+- A grain put down closer than a drop's gap to another waited for room that never came (two grains of ash rest 5.6 px
+  apart): grains wait only while over half into another.
+- Clearing the liquid starts the drops' ids again, and the last scene's kept impulses were met by the next scene's
+  grains: a level replayed differently after another one. `lq_clear` now drops them.
+- Particle drops' ids are started again with the bodies' when a test bench sets them (`setNextId`,
+  `js/physics/model/ids.js`): ash takes its turns in a plume by its id, and a fire scene came out differently after
+  another one. Every lab check now comes back clean against baselines taken in a fresh page.
+
+Named changes, new with stage 5:
+1. Heaps of grains are a little lower and wider (the table above).
+2. Re-solved: Sandbag (one piece, robustness 0.07; was 0.03).
+3. Dune Buggy, Tailwind and Hourglass play differently (sand and gunpowder; the level solver can't play them: car,
+   drill). To be played.
+4. A grain is one size in the solver, its kind's at the brush's size 14 (as a drop of liquid is), whatever size it
+   was poured at.
+
+Checks: saved solutions [] (after Sandbag), matter [], Rewind no errors; fire, hole lab, levels and electricity [] run again
+against the new baselines. Only scenes with grains in them differ: 63
+fire scenes, 6 hole lab scenes (dispensers, demolition yard, road trip, pour, three kinds, demolition), the three
+levels above, and elec-fuse-tnt and elec-zap-chain (their ash is no longer counted as bodies). The lab baselines in
+this worktree are retaken with stage 5.
 
 ### Stage 6: clean up and raise the limits. Medium.
 

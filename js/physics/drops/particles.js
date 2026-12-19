@@ -16,6 +16,7 @@ import { loadLiquid, newLiquidInstance } from '../../../vendor/liquid/liquid.js'
 import { box2d as B } from '../box2d/load.js';
 import { PER_SECOND, b2 } from '../box2d/world.js';
 import { FLUID_TYPES } from '../../matter/tables.js';
+import { nextDropId } from '../model/ids.js';
 
 export let particlesOn = typeof location !== 'undefined' && new URLSearchParams(location.search).get('liquid') !== 'bodies';
 if (particlesOn) {
@@ -41,9 +42,31 @@ const KINDS = {
     // body drop of tar on a slope. Its pull towards what it touches is fuels.js's, as before.)
     tar: { index: 4, mass: 1.1 / 0.7, viscous: 0.5, sticks: 1, tensile: false, powder: false },
     // (molten glass 1.5: it floats on lava; thick as lava)
-    moltenGlass: { index: 5, mass: 1.5 / 0.7, viscous: 0.35, tensile: false, powder: false }
+    moltenGlass: { index: 5, mass: 1.5 / 0.7, viscous: 0.35, tensile: false, powder: false },
+    // Grains (stage 5): each rests a grain's width (grain: its radius, px) from the grains and shapes it touches, holds
+    // to them by friction and rolls on them against its rolling resistance, and meets the air as a body grain of its
+    // kind did (js/matter/drops.js: density, friction, frictionAir; radius at the brush's size 14).
+    sand: grainKind(6, 'sand', 3.6),
+    powder: grainKind(7, 'powder', 3.6),
+    ash: grainKind(8, 'ash', 2.8),
+    slag: grainKind(9, 'slag', 3.2),
+    cinder: grainKind(10, 'cinder', 2.8)
 };
+// A kind of grains, from its body grains' settings. It weighs what a body grain of radius r did: its density against
+// water's, by its area against a drop of water's. Its rolling resistance is three times what Box2D gave body grains
+// (0.045 times their static friction, box2d/body.js): with Box2D's, a poured pile of sand spread a sixth wider and
+// stood a sixth lower than body sand's (dev/compare.js's pour: 76 px high and 348 wide, against 63 and 412; 72 and 369
+// now). Slag, cinders and gunpowder pile within 13% of their bodies' too; ash a little lower and wider.
+function grainKind(index, name, r) {
+    const t = FLUID_TYPES[name];
+    return {
+        index, mass: (t.density / 0.7) * ((Math.PI * r * r) / 61.2), viscous: 0, tensile: false, powder: false,
+        grain: r, friction: t.friction, roll: 3 * 0.045 * t.frictionStatic, air: t.frictionAir
+    };
+}
 export const isParticleKind = kind => particlesOn && KINDS[kind] !== undefined;
+// (the dev labs': the solver's exports and the kinds, to try settings on; null before the first particle drop)
+export const solverForLab = () => (w ? { w, KINDS } : null);
 
 const RADIUS = 5.8;                 // the solver's drop radius (its drops interact within a diameter of each other)
 const DROP_AREA = 61.2;             // px² a drop of water takes up at rest (js/dev/liquidlab/bodies.js)
@@ -63,7 +86,6 @@ const byId = new Map();       // solver id → handle
 let version = 0;              // changes whenever a particle drop comes or goes
 let shapesFor = -1;           // the Box2D body list's version the solver's shapes were made for
 let gravityX = NaN, gravityY = NaN;
-let nextHandleId = 2e9;       // handles' ids, far from the bodies' (trails, sets and maps key on id)
 
 function start() {
     w = newLiquidInstance();
@@ -71,6 +93,9 @@ function start() {
     for (const k of Object.values(KINDS)) {
         w.lq_set_kind(k.index, k.mass, k.viscous, k.tensile ? 1 : 0, k.powder ? 1 : 0);
         if (k.sticks) w.lq_set_sticks(k.index, k.sticks);
+        if (k.grain) w.lq_set_grain(k.index, k.grain, k.friction);
+        if (k.roll) w.lq_set_grain_roll(k.index, k.roll);
+        if (k.air !== undefined) w.lq_set_air(k.index, k.air);
     }
     w.lq_set(4, DROP_MASS);
     // The air slows a drop as it slows a body drop of water (its frictionAir: Box2D's linear damping)
@@ -101,7 +126,7 @@ export const particleCount = () => handles.length;
 export function makeParticle(x, y, kind, r, meta) {
     const t = FLUID_TYPES[kind] || FLUID_TYPES.water;
     const h = {
-        id: nextHandleId++, type: 'body', isParticle: true, kind,
+        id: nextDropId(), type: 'body', isParticle: true, kind,
         position: { x, y }, positionPrev: { x, y }, velocity: { x: 0, y: 0 }, speed: 0,
         angle: 0, anglePrev: 0, angularVelocity: 0, angularSpeed: 0,
         circleRadius: r, area: Math.PI * r * r, mass: DROP_MASS, inverseMass: 1 / DROP_MASS, inertia: Infinity,
@@ -138,14 +163,17 @@ function markCell(x, y) {
     if (list) list.push(x, y);
     else cells.set(k, [x, y]);
 }
-function crowded(x, y) {
+// (a grain waits only while it lies over half into another: grains are moved apart gently, not by pressure, and two
+// grains of ash rest closer than GAP)
+function crowded(h) {
+    const x = h.position.x, y = h.position.y, k = KINDS[h.customMeta.fluidKind], gap = k && k.grain ? k.grain : GAP;
     const cx = Math.floor(x / GAP), cy = Math.floor(y / GAP);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
         const list = cells.get((cx + i) * 65536 + cy + j);
         if (!list) continue;
         for (let k = 0; k < list.length; k += 2) {
             const dx = list[k] - x, dy = list[k + 1] - y;
-            if (dx * dx + dy * dy < GAP * GAP) return true;
+            if (dx * dx + dy * dy < gap * gap) return true;
         }
     }
     return false;
@@ -222,7 +250,7 @@ export function addParticles(list) {
     for (const h of list) {
         if (h._pid !== -1) continue;
         h.customMeta.consumed = false;
-        if (waiting.length > 0 || crowded(h.position.x, h.position.y)) {
+        if (waiting.length > 0 || crowded(h)) {
             h._pid = WAITING;
             waiting.push(h);
         } else if (!enter(h)) {
@@ -241,7 +269,7 @@ function letIn() {
     for (let j = 0; j < waiting.length; j++) {
         const h = waiting[j];
         if (h._pid !== WAITING) continue;
-        if (crowded(h.position.x, h.position.y)) waiting[k++] = h;
+        if (crowded(h)) waiting[k++] = h;
         else {
             h._pid = -1;
             if (!enter(h)) {
