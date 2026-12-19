@@ -32,7 +32,7 @@ const MAX_DROPS = 20000;
 const BODY_IN = 11;
 const MAX_BODIES = 2048;
 // lq_ptr's arrays
-const P = { x: 0, y: 1, vx: 2, vy: 3, kind: 4, bodyIn: 9, impulse: 10, id: 14 };
+const P = { x: 0, y: 1, vx: 2, vy: 3, kind: 4, bodyIn: 9, impulse: 10, id: 14, touchDrop: 15, touchBody: 16, touchNx: 17, touchNy: 18, touchW: 19 };
 
 let w = null;                 // the solver's exports, made on the first particle drop
 let buffer = null, X, Y, VX, VY, ID, IMP, IN;
@@ -281,6 +281,7 @@ export function stepParticles(engine) {
         }
         if (ja !== 0 && body.inertia !== Infinity) B.b2Body_ApplyAngularImpulse(rec.id, ja * PER_SECOND, true);
     }
+        readTouches();
     // Where every drop is now; a drop the solver let go of (it left the world) is used up
     const n = w.lq_get(0);
     const seen = ++stamp;
@@ -318,3 +319,81 @@ export function stepParticles(engine) {
     }
 }
 let stamp = 0;
+
+// ---- Touches: a drop against a body, from the solver's last sub-step ----------------------------------------------
+// One a drop and body (the closest of its shapes), only where the drop's drawn circle reaches the body. Read by
+// physics/contacts.js: eachContact, contactPoints, touchingAny. Bodies that only sense (sensors) are not shapes to
+// the liquid, so they see no particle drops yet.
+const touchA = [], touchB = [], touchDepth = [], touchX = [], touchY = [];
+let touches = 0;
+const nearest = new Map();
+function readTouches() {
+    touches = 0;
+    const count = w.lq_get(3);
+    if (count === 0) return;
+    const buf = w.memory.buffer;
+    const di = new Int32Array(buf, w.lq_ptr(P.touchDrop), count), bs = new Int32Array(buf, w.lq_ptr(P.touchBody), count);
+    const nx = new Float32Array(buf, w.lq_ptr(P.touchNx), count), ny = new Float32Array(buf, w.lq_ptr(P.touchNy), count);
+    const cw = new Float32Array(buf, w.lq_ptr(P.touchW), count);
+    const bodies = b2.bodies, D = RADIUS * 2;
+    nearest.clear();
+    for (let c = 0; c < count; c++) {
+        const slot = bs[c];
+        if (slot < 0 || slot >= bodies.length) continue;
+        const h = byId.get(ID[di[c]]);
+        if (!h) continue;
+        const d = (1 - cw[c]) * D;           // the drop's centre to the shape
+        if (d > h.circleRadius + 1) continue;
+        const key = h._pid * MAX_BODIES + slot;
+        const was = nearest.get(key);
+        if (was !== undefined) {
+            if (touchDepth[was] < h.circleRadius - d) {
+                touchDepth[was] = h.circleRadius - d;
+                touchX[was] = X[di[c]] + nx[c] * d;
+                touchY[was] = Y[di[c]] + ny[c] * d;
+            }
+            continue;
+        }
+        nearest.set(key, touches);
+        touchA[touches] = h;
+        touchB[touches] = bodies[slot];
+        touchDepth[touches] = Math.max(0, h.circleRadius - d);
+        touchX[touches] = X[di[c]] + nx[c] * d;
+        touchY[touches] = Y[di[c]] + ny[c] * d;
+        touches++;
+    }
+}
+
+const contact = { sensor: false, depth: 0, point: null, entry: null, particle: -1 };
+const point = { x: 0, y: 0 };
+// fn(drop, body, contact) for each drop touching a body after the last step
+export function eachParticleTouch(fn) {
+    for (let k = 0; k < touches; k++) {
+        const h = touchA[k];
+        if (h._pid < 0) continue;
+        contact.depth = touchDepth[k];
+        point.x = touchX[k];
+        point.y = touchY[k];
+        contact.point = point;
+        contact.particle = k;
+        fn(h, touchB[k], contact);
+    }
+    contact.particle = -1;
+}
+
+// The point of a touch eachParticleTouch handed out, into out as [x, y]: 1
+export function particleTouchPoint(c, out) {
+    out[0] = touchX[c.particle];
+    out[1] = touchY[c.particle];
+    return 1;
+}
+
+// fn(other) for each drop touching body now (or the body a drop touches), until fn returns true
+export function someParticleTouching(body, fn) {
+    for (let k = 0; k < touches; k++) {
+        if (touchA[k]._pid < 0) continue;
+        if (touchB[k] === body && fn(touchA[k])) return true;
+        if (touchA[k] === body && fn(touchB[k])) return true;
+    }
+    return false;
+}

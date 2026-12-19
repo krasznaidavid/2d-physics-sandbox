@@ -43,8 +43,18 @@ export function addDrops(list) {
 }
 
 // Every body and every drop, in the world's order: for loops that mean the drops too
+// (with particle drops, a list of its own: the world's bodies, then the particle drops' handles)
+let mixedFor = -1, mixedParticles = -1, mixed = [];
 export function bodiesAndDrops() {
-    return Composite.allBodies(world);
+    const handles = particleHandles();
+    if (handles.length === 0) return Composite.allBodies(world);
+    const v = worldVersion(), pv = particleVersion();
+    if (v !== mixedFor || pv !== mixedParticles) {
+        mixedFor = v;
+        mixedParticles = pv;
+        mixed = Composite.allBodies(world).concat(handles);
+    }
+    return mixed;
 }
 
 // The drops in the world, in the world's order (a list kept until something comes or goes: don't change it)
