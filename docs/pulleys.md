@@ -80,6 +80,36 @@ it itself as one rule: the rope's length never grows.
   on the load, which rose at half the weight's speed, and stayed down when the weight was under half the load's; a
   load at rest on the floor with the rope taut, which didn't move at all; a crate dragged across a table by a weight
   falling past its edge; a tray with three crates on it lifted by a counterweight.
+- **A rope of real beads that touch only the wheels** was tried on 2026-12-19, after two faults seen in play (a held
+  weight shot back when let go; slack drawn as one wide bow) made a rope of real bodies look like the cure. It was
+  measured and set aside; the prototype and its lab are in git at `99de151` and were removed after. What it showed:
+  - **Beads can't carry the load** at the game's four sub-steps (10 against 8.2 over a wheel of radius 40, 300 steps;
+    the solved rope: the heavy side fell 161 px, stretch 0):
+
+    | Beads | Rope's weight | Chain stretched | Heavy side |
+    |---|---|---|---|
+    | 83 of 0.02, 6 px apart | 1.7 | 324 px | both weights fell almost freely |
+    | 50 of 0.2, 10 px apart | 10 | 18 px | 142 px |
+    | 50 of 1 | 50 | 6 px | 5 px, then stopped |
+
+    Light beads can't hold heavy loads, and beads heavy enough to hold them outweigh the loads.
+  - **Beads carried by the solved rope** (the solved rope still gives the pull; round beads of radius 1.5 and weight
+    0.00005 on 12 px links, touching only wheels) leave the loads alone: within 0.12% of the solved rope by itself, a
+    balance drifting 0.13 to 0.18 px in 600 steps, two runs equal to the last bit, the phone's fingerprints equal to
+    the PC's. But:
+    - A taut chain stays within 2 px of its line only if the game puts every bead back on the rope's path each step.
+      Left to Box2D it sits 4 to 12 px off, and 80 to 103 px off when a falling weight snatches the rope. So a taut
+      rope would be drawn where the solved rope is in any case, and the beads would be Box2D's only while slack.
+    - In a snatch, beads went 3.7 px into a wheel, with or without bullets.
+    - It costs by the bead: about 0.85 µs a bead a step on the PC and 6 to 7 on the phone. A level with four ropes
+      (195 beads) took 171 µs a step against 19 on the PC, and 1.42 ms against 0.21 on the phone (11% of a 90 Hz
+      frame). A long rope (1,700 px) cost 114 to 121 µs a step by itself.
+    - A Rewind restored twice from one snapshot carried on to the same bit in 1 scene of 6, unless the whole Box2D
+      world is built again on every Rewind.
+    - A slack rope hangs through the floor, since its beads touch only wheels.
+  - **The two faults were not the rope's want of bodies.** They came from the rope's length and the places of its
+    ends getting out of step, and are closed in the solved rope (section 4b). Beads would have added only real swing
+    in a slack rope and loose ends that stay after a cut.
 
 What the solved rope gives up is in "What it is not" below: it has no bodies, so it touches nothing.
 
