@@ -56,6 +56,7 @@ const TOOL_CHOICES = {
     fan: ['Fan', 'fan'],
     springpad: ['Spring pad', 'chevrons-up'],
     bumper: ['Bumper', 'circle-dot'],
+    conveyor: ['Conveyor', 'chevrons-right'],
     dispenser: ['Dispenser', 'fuel'],
     portal: ['Portals', 'aperture'],
     note: ['Note block', 'music'],

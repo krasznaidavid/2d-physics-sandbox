@@ -3,18 +3,20 @@
 // (ui/dispenser-panel.js): in each tool's panel for the elements it will make (state, through TOOL_FIELDS), and in the
 // Select tool's panel for elements already placed (ui/select-panel.js).
 import { state } from '../core/state.js';
+import { CONVEYOR_SETTINGS } from '../toys/gadgets/conveyor.js';
 import { PAD_SETTINGS } from '../toys/gadgets/pads.js';
 
 const LABEL = 'text-xs text-zinc-300';
 const VALUE = 'text-xs font-mono-code text-sky-300';
 
 // Every kind's settings, by kind
-export const GADGET_SETTINGS = { ...PAD_SETTINGS };
+export const GADGET_SETTINGS = { ...PAD_SETTINGS, ...CONVEYOR_SETTINGS };
 
 // The tools that make elements: the kind each makes and the state field that holds each of its settings
 export const TOOL_FIELDS = {
     springpad: { kind: 'spring', fields: { height: 'springHeight' } },
-    bumper: { kind: 'bumper', fields: { kick: 'bumperKick' } }
+    bumper: { kind: 'bumper', fields: { kick: 'bumperKick' } },
+    conveyor: { kind: 'conveyor', fields: { speed: 'conveyorSpeed' } }
 };
 
 // A tool's settings for the next element it makes, from state

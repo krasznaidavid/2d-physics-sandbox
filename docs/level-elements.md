@@ -4,9 +4,9 @@ A plan, 2026-12-19. New pieces for building levels: things that throw, carry, ho
 "batch 1 plus switches" from a longer list of ideas (laser emitter with mirrors, moving platforms, saw blades,
 pistons, gravity zones and breakable targets are for later: "Later" at the end).
 
-**Where it stands:** stages 0 and 1 are built (2026-12-19): the shared plumbing and the lab (`js/dev/gadgetlab.js`),
-then the spring pad and the bumper. Their results are under "Stage 0 results" and "Stage 1 results". Stages 2 to 4 are
-next, in any order.
+**Where it stands:** stages 0, 1 and 2 are built (2026-12-19): the shared plumbing and the lab (`js/dev/gadgetlab.js`),
+the spring pad and the bumper, and the conveyor. Their results are under "Stage 0 results", "Stage 1 results" and "Stage 2
+results". Stages 3 and 4 are next, in either order.
 
 ## What is in it
 
@@ -282,6 +282,31 @@ unexplained.
 
 Boxes, a car, a jelly, sand and water on belts both ways; a belt into a belt. Speed: the Benchmarks' scenes with
 five belts carrying sand.
+
+### Stage 2 results (2026-12-19)
+
+Built:
+- `js/toys/gadgets/conveyor.js`: `makeConveyor(a, b, speed)` lays a fixed bar 20 px thick from a to b (40 px at least),
+  friction 0.9, acid-proof. Its `before` (`keepSpeed`) sets the body's surface speed from `gadget.speed` whenever they
+  differ, so a load, an undo or the Select panel's change needs nothing else; Box2D carries the bodies by friction. Its
+  `after` (`carryDrops`) nudges the drops and grains touching its top or underside a quarter of the way to its speed
+  along it each step (`someParticleTouching`), as the liquid solver doesn't see a surface speed.
+- The Conveyor tool (Machines, drag like a wall), its panel (Speed, −4 to 4 px a step, 1.5 to start, shown in px a
+  second with an arrow), the Select panel's slider, the editor's tool list, `LEVEL_TOOL_DEFAULTS`, the solutions'
+  actions (`conveyor`: two ends). Drawn as a belt round two rollers, its treads and rollers moving at its speed and
+  yellow chevrons along it the way its top carries.
+
+Measured (`gadgetlab` `conveyors()`, mean speed over steps 60 to 120 against the belt's 1.5 px a step): a wooden box and a
+stone block 1.500, a rubber ball 1.413 (it rolls), a box on a belt sloping up 10° at 2 rides at 1.967; water 1.29 and
+sand carried off the end. By hand: a belt laid with the tool carries a box off its end, the Select panel's slider turned
+to −3 carries boxes the other way.
+
+Not done of what this stage listed: a car and a jelly on a belt, a belt into a belt, and the speed of five belts with
+sand in the Benchmarks (`carryDrops` reads the step's drop touches once a belt).
+
+Checks: `gadgetlab` `check()` (the old six scenes unchanged; baseline retaken with `gadget-conveyor`, seven scenes, and
+repeated), `plumbing()`, `mattercheck`, `holelab` `check()` and `checkLevels()`, `firelab`, `eleclab`,
+`checkSolutions()`: all `[]`; `rewindlab` on `gadget-conveyor`: nothing unexplained.
 
 ### Stage 3: sticky patches. Medium.
 

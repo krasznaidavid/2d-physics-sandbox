@@ -199,7 +199,7 @@ const dispenserSource = {
 // ---- Selected level elements (docs/level-elements.md) -----------------------------------------------------
 // The controls of their kind, when the elements selected are all of one kind that has settings; built again when the
 // kind changes. tools/select.js keeps each change as one undo step.
-const GADGET_NAMES = { spring: 'Spring pad', bumper: 'Bumper' };
+const GADGET_NAMES = { spring: 'Spring pad', bumper: 'Bumper', conveyor: 'Conveyor' };
 let gadgetControls = null;
 let gadgetKindShown = null;
 

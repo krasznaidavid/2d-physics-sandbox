@@ -27,6 +27,7 @@ import { weldAlong } from '../tools/welder.js';
 import { dispenserAngle, makeDispenser } from '../toys/dispensers.js';
 import { makeFan } from '../toys/fans.js';
 import { makeBumper, makeSpringPad } from '../toys/gadgets/pads.js';
+import { makeConveyor } from '../toys/gadgets/conveyor.js';
 import { makeMagnet } from '../toys/magnets.js';
 import { makeBattery } from '../toys/battery.js';
 import { makeLamp } from '../toys/lamp.js';
@@ -405,6 +406,10 @@ function pointerDownAt(e) {
         state.fanStart = pt;
         return;
     }
+    if (tool === 'conveyor') {
+        state.conveyorStart = pt; // it is laid on release, from here to there
+        return;
+    }
     if (tool === 'springpad') {
         state.springStart = pt; // it is placed on release, throwing the way of the drag
         return;
@@ -770,6 +775,21 @@ function handlePointerUpInner(e) {
             return fan && { bodies: [fan], constraints: [] };
         }).filter(Boolean));
         autoSaveScene();
+        return;
+    }
+
+    if (state.conveyorStart) {
+        const from = state.conveyorStart;
+        state.conveyorStart = null;
+        const ends = mirrorsOf(pt);
+        const made = mirrorsOf(from).map((a, i) => {
+            const belt = makeConveyor(a, ends[i], state.conveyorSpeed);
+            return belt && { bodies: [belt], constraints: [] };
+        }).filter(Boolean);
+        if (made.length > 0) {
+            addDrawn(made);
+            autoSaveScene();
+        }
         return;
     }
 

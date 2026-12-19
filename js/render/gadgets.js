@@ -3,7 +3,10 @@
 // - A spring pad: a base, a coiled spring and a top plate, in its own frame with its up along −y. When it throws, the
 //   plate squashes down and springs back up past where it rests, then settles.
 // - A bumper: a post with a lit ring, which flashes and swells a little when it kicks.
+// - A conveyor: a belt round two rollers, its treads moving at its speed (the top one way, the underside the other),
+//   with chevrons along it pointing the way its top carries.
 import { ctx } from '../core/canvas.js';
+import { BELT_H } from '../toys/gadgets/conveyor.js';
 import { PAD_H, PAD_W, thrownAt } from '../toys/gadgets/pads.js';
 
 const TAU = Math.PI * 2;
@@ -110,7 +113,71 @@ function drawBumper(b, meta) {
     ctx.restore();
 }
 
-const DRAW = { spring: drawSpringPad, bumper: drawBumper };
+const TREAD_GAP = 10; // px between a belt's treads
+
+function drawConveyor(b, meta) {
+    const g = meta.gadget;
+    const k = sizeOf(g);
+    const len = (meta.width || 100) * k;
+    const h = BELT_H * k;
+    const speed = Number.isFinite(g.speed) ? g.speed : 0;
+    const shift = (((performance.now() / 1000) * speed * 60) % TREAD_GAP + TREAD_GAP) % TREAD_GAP;
+    ctx.save();
+    ctx.translate(b.position.x, b.position.y);
+    ctx.rotate(b.angle);
+    // Belt
+    ctx.fillStyle = '#1e293b';
+    roundRect(-len / 2, -h / 2, len, h, h / 2);
+    ctx.fill();
+    ctx.strokeStyle = meta.color || '#64748b';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // Treads: the top runs +x, the underside −x
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let x = -len / 2 + h / 2 + shift; x < len / 2 - h / 2; x += TREAD_GAP) {
+        ctx.moveTo(x, -h / 2 + 1);
+        ctx.lineTo(x, -h / 2 + 4);
+    }
+    for (let x = len / 2 - h / 2 - shift; x > -len / 2 + h / 2; x -= TREAD_GAP) {
+        ctx.moveTo(x, h / 2 - 1);
+        ctx.lineTo(x, h / 2 - 4);
+    }
+    ctx.stroke();
+    // Rollers, turning with the belt
+    const turn = (performance.now() / 1000) * speed * 60 / (h / 2);
+    for (const x of [-len / 2 + h / 2, len / 2 - h / 2]) {
+        ctx.fillStyle = '#475569';
+        ctx.beginPath();
+        ctx.arc(x, 0, h / 2 - 3, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x + Math.cos(turn) * (h / 2 - 4), Math.sin(turn) * (h / 2 - 4));
+        ctx.stroke();
+    }
+    // Chevrons the way the top carries
+    if (Math.abs(speed) >= 0.05) {
+        const dir = speed > 0 ? 1 : -1;
+        ctx.strokeStyle = 'rgba(250,204,21,0.8)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        const n = Math.max(1, Math.floor((len - h * 2) / 40));
+        for (let i = 0; i < n; i++) {
+            const x = (i - (n - 1) / 2) * 40;
+            ctx.moveTo(x - 3 * dir, -4);
+            ctx.lineTo(x + 3 * dir, 0);
+            ctx.lineTo(x - 3 * dir, 4);
+        }
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+const DRAW = { spring: drawSpringPad, bumper: drawBumper, conveyor: drawConveyor };
 
 // From render/bodies.js: a body whose customMeta.gadget is a level element
 export function drawGadget(b, meta) {

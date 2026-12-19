@@ -23,7 +23,7 @@ import { showToast } from '../ui/toast.js';
 import { restartChallenge } from './challenge.js';
 
 export const FAMILY = {
-    wall: 'ends', note: 'ends', joint: 'ends', laser: 'ends',
+    wall: 'ends', note: 'ends', joint: 'ends', laser: 'ends', conveyor: 'ends',
     shape: 'box',
     freehand: 'path', fluid: 'path', spray: 'path', chain: 'path', jelly: 'path',
     blackhole: 'point', magnet: 'point', bomb: 'point', battery: 'point', lamp: 'point', zap: 'point',

@@ -129,6 +129,8 @@ export const state = {
     springFixed: true,
     bumperKick: 1,
     springStart: null,
+    conveyorSpeed: 1.5, // px a step the Conveyor tool's belts run (toys/gadgets/conveyor.js), + carrying right on top
+    conveyorStart: null,
     // The Liquid Dispenser's options (toys/dispensers.js) and the drag in progress
     dispenserKind: 'water',
     dispenserVolume: 1, // drop size, as a multiple of an ordinary water drop

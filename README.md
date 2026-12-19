@@ -383,7 +383,7 @@ sub-folder, open both versions as `<iframe>`s in one page and call `simTimes` on
   to run a rope over them, and drag a rope's end to tie it again (see Toys). Its panel sets the wheels' size, whether the next ropes are
   Breakable and at what pull they snap, and whether they are Wooden.
 - The toolbar holds its tools in groups: **Draw** (Freehand, Shape, Spray, Jelly, Liquid, Kaleidoscope), **Build**
-  (Rope, Wall, Terrain, Joint, Pulley, Portal, Note block), **Machines** (Thruster, Car, Fan, Magnet, Dispenser, Spring pad, Bumper),
+  (Rope, Wall, Terrain, Joint, Pulley, Portal, Note block), **Machines** (Thruster, Car, Fan, Magnet, Dispenser, Spring pad, Bumper, Conveyor),
   **Electric** (Battery, Zap, Lamp) and **Destroy** (Bomb, Black hole, Hole gun, Laser, Blowtorch, Hammer, Drill,
   Welder); Select, Grab and the eraser stand on their own. A group's button shows the tool last used from it (a
   small corner mark says it holds more): a click takes that tool and opens the group's tools beside the bar, and
@@ -585,6 +585,9 @@ since the world is wide; "Play upright anyway" carries on. The menus work either
   place off) is pushed back as hard as it throws. Select a placed one to change its height.
 - **Bumper**: click to place a fixed post. Whatever hits it is kicked away from its middle at its kick speed (the
   panel: 0.5x to 3x), or as fast as it came in if that was faster. It flashes and dings.
+- **Conveyor**: drag to lay a fixed belt. Its top carries what lies on it the way of its arrows and its underside the
+  other way, at its speed (the panel: up to 240 px a second either way): boxes and balls by friction, so a slippery
+  thing slides, and sand and water too. Select a laid one to change its speed or turn it round.
 - **Fan**: drag to place one blowing the way of the drag. The wind pushes things by their size, not their weight,
   so paper, balloons, drops and sand fly; it blows smoke and steam along, and a loose fan is pushed back, so one on
   a car or a raft drives it. Its panel sets the power and whether it is fixed.

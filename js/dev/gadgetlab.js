@@ -16,12 +16,13 @@ import { deserializeScene, serializeScene } from '../scene/serialize.js';
 import { CHANNELS, channelOn, channelsOn, clearChannels, updateChannels } from '../toys/gadgets/channels.js';
 import { gadgetsBeforeStep } from '../toys/gadgets/index.js';
 import { makeBumper, makeSpringPad } from '../toys/gadgets/pads.js';
+import { makeConveyor } from '../toys/gadgets/conveyor.js';
 import { makeHero } from '../challenges/kit.js';
 import * as fire from './firelab.js';
 
 const BASELINE_FILE = 'gadgetbaseline.json';
 const SECONDS = 10;
-const { box, shape, FLOOR } = fire.kit;
+const { box, shape, drops, FLOOR } = fire.kit;
 
 // ---- Scenes ------------------------------------------------------------------------------------------------
 const BELT_SPEED = 1; // px a step: 60 px a second
@@ -70,7 +71,34 @@ function bumper(x, y, kick = 1) {
 const PAD_Y = FLOOR - 9; // a pad lying on the floor
 const PAD_HEIGHTS = [150, 300, 500];
 
+// A conveyor from (x0, y0) to (x1, y1) at speed, put in the world
+function belt(x0, y0, x1, y1, speed) {
+    const b = makeConveyor({ x: x0, y: y0 }, { x: x1, y: y1 }, speed);
+    worldAdd(b);
+    return b;
+}
+
 const SCENES = {
+    'gadget-conveyor': {
+        about: 'three conveyors (400 px): one level at 1.5 px a step with a wooden box, a stone block and a rubber ball on it; '
+            + 'one sloping up 10° to the right at 2 with a box on it; one level (500 px) at −1.5 with 60 grains of sand and 60 drops of water on it',
+        build() {
+            const flat = belt(200, 500, 600, 500, 1.5);
+            const watch = {
+                flat,
+                box: box(260, 475, 30, 30, 'wood'),
+                stone: box(330, 465, 50, 50, 'stone'),
+                ball: shape('circle', 400, 475, 30, 30, 'rubber')
+            };
+            belt(800, 520, 1194, 450, 2);
+            watch.climber = box(860, 490, 30, 30, 'wood');
+            belt(860, 760, 1360, 760, -1.5);
+            watch.sand = drops(910, 742, 60, 'sand', 20)[0];
+            watch.water = drops(1130, 742, 60, 'water', 20)[0];
+            return { watch };
+        }
+    },
+
     'gadget-pads': {
         about: 'three fixed spring pads on the floor set to throw 150, 300 and 500 px; over each, from 60 px up, a golden ball, '
             + 'and beside them over three more a wooden box (30 px), a stone block (60 px) and a rubber ball (30 px), all to 300',
@@ -290,6 +318,24 @@ function plateLoad(w) {
         out.add(b);
     }
     return out;
+}
+
+// ---- Conveyors -------------------------------------------------------------------------------------------
+// The conveyor scene: each watched thing's mean speed along x over steps 60 to 120 (px a step), and where it is then
+export async function conveyors() {
+    register();
+    await fire.build('gadget-conveyor');
+    const w = fire.watched();
+    fire.step(60);
+    const sum = {};
+    for (let i = 0; i < 60; i++) {
+        fire.step(1);
+        for (const k of Object.keys(w)) sum[k] = (sum[k] || 0) + w[k].velocity.x / 60;
+    }
+    const rows = Object.keys(w).filter(k => k !== 'flat').map(k => ({ thing: k, vx: +sum[k].toFixed(3), x: Math.round(w[k].position.x), y: Math.round(w[k].position.y) }));
+    fire.done();
+    console.table(rows);
+    return rows;
 }
 
 // ---- Spring pads ------------------------------------------------------------------------------------------

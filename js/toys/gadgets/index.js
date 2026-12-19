@@ -11,11 +11,13 @@
 import { worldGadgets } from '../../core/engine.js';
 import { onImpact } from '../../physics/contacts.js';
 import { clearChannels, updateChannels } from './channels.js';
+import { carryDrops, keepSpeed } from './conveyor.js';
 import { noteHit, throwHits } from './pads.js';
 
 export const KINDS = {
     spring: {}, // (spring pads and bumpers throw from the step's impacts: ./pads.js)
-    bumper: {}
+    bumper: {},
+    conveyor: { before: keepSpeed, after: carryDrops }
 };
 
 // Once, at start-up (main.js)

@@ -32,7 +32,7 @@ export const EDITOR_TOOLS = ['ball', 'goal', 'pickup', 'spikes', 'crate'];
 export const PLAYER_TOOLS = [
     'freehand', 'shape', 'spray', 'jelly', 'fluid', 'chain', 'wall', 'joint', 'thruster', 'bomb', 'blackhole',
     'holegun', 'laser', 'blowtorch', 'hammer', 'drill', 'welder', 'magnet', 'battery', 'zap', 'lamp', 'fan', 'dispenser', 'portal', 'note', 'car',
-    'pulley', 'springpad', 'bumper'
+    'pulley', 'springpad', 'bumper', 'conveyor'
 ];
 // What the Shape tool draws (physics/factories.js createPrimitiveShape); a level may allow some of them
 export const SHAPE_TYPES = ['rectangle', 'square', 'circle', 'triangle', 'pentagon', 'star'];

@@ -151,6 +151,11 @@ export const TOOL_META = {
         desc: 'Click to place a bumper. Whatever hits it is kicked away from its middle, at least as fast as it came in.',
         cursor: 'crosshair'
     },
+    conveyor: {
+        title: 'Conveyor',
+        desc: 'Drag to lay a conveyor belt. What lies on top is carried the way of its arrow, what presses on its underside the other way: boxes, balls, cars, sand and water.',
+        cursor: 'crosshair'
+    },
     pulley: {
         title: 'Pulley',
         desc: 'Click to place a wheel: fixed in the air or on something fixed, riding on something loose. Drag from one thing (or empty space) to pull a rope out: pull it round a wheel and it wraps the way you go round, pull back and it comes off. Let go on another thing to tie it. Drag the end of a rope to tie it again. A wheel riding on a load halves the pull it needs.',
@@ -241,6 +246,7 @@ export function selectTool(toolName) {
     togglePanel('fanOptions', toolName === 'fan');
     togglePanel('springpadOptions', toolName === 'springpad');
     togglePanel('bumperOptions', toolName === 'bumper');
+    togglePanel('conveyorOptions', toolName === 'conveyor');
     togglePanel('pulleyOptions', toolName === 'pulley');
     togglePanel('dispenserOptions', toolName === 'dispenser');
     togglePanel('noteOptions', toolName === 'note');

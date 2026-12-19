@@ -235,6 +235,9 @@
         <button data-group="machines" data-tool="bumper" data-overflow="5.6" data-label="Bumper" class="tool-btn group relative flex items-center justify-center w-10 h-10 rounded-xl text-zinc-400 hover:text-white hover:bg-white/10 transition-all shrink-0 cursor-pointer" title="Bumper (Click to place. Kicks away whatever hits it)">
             <i data-lucide="circle-dot" class="w-5 h-5"></i>
         </button>
+        <button data-group="machines" data-tool="conveyor" data-overflow="5.55" data-label="Conveyor" class="tool-btn group relative flex items-center justify-center w-10 h-10 rounded-xl text-zinc-400 hover:text-white hover:bg-white/10 transition-all shrink-0 cursor-pointer" title="Conveyor (Drag to lay a belt that carries what lies on it)">
+            <i data-lucide="chevrons-right" class="w-5 h-5"></i>
+        </button>
 
         <!-- Electric -->
         <button data-group="electric" data-tool="battery" data-overflow="5.75" data-label="Battery" class="tool-btn group relative flex items-center justify-center w-10 h-10 rounded-xl text-zinc-400 hover:text-white hover:bg-white/10 transition-all shrink-0 cursor-pointer" title="Battery (Click to place; touch both ends with metal)">
@@ -625,6 +628,13 @@
                 <label class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Bumper</label>
                 <div id="bumperControls" class="flex flex-col gap-2"></div>
                 <p class="text-[10px] text-zinc-400 leading-snug">Click to place a fixed post. Whatever hits it is kicked away from its middle, at least as fast as it came in.</p>
+            </div>
+
+            <!-- Conveyor Sub-options (js/ui/gadget-panel.js builds its slider into conveyorControls) -->
+            <div id="conveyorOptions" class="hidden flex-col gap-2 bg-black/30 p-2.5 rounded-xl border border-white/5">
+                <label class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Conveyor</label>
+                <div id="conveyorControls" class="flex flex-col gap-2"></div>
+                <p class="text-[10px] text-zinc-400 leading-snug">Drag to lay a fixed belt. Its top carries things the way of the arrow and its underside the other way, sand and water too.</p>
             </div>
 
             <!-- Pulley Sub-options -->
