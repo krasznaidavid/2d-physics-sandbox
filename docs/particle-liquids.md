@@ -525,13 +525,16 @@ as before: every check below gives `[]` after each part.
 - **A drop is a handle** shaped like a body (position, velocity, mass, meta), so the store, the rules and the
   renderer see it as before. `worldAdd`, `worldRemove`, `worldClear` and the body writes (`setPosition`,
   `setVelocity`, `translate`) reach the solver.
-- **Touches:** `eachContact`, `touchingAny` and the contact points include a drop against a body (within 8.5 px of
-  its centre: water at rest stays about 7 px off what it lies on). Drop pairs carry current (`eachDropPair`).
+- **Touches:** `eachContact`, `touchingAny` and the contact points include a drop against a body. Water rests about
+  7 px off a wall beside it and 7 to 9 px above what it lies on, so a drop touches a shape under it from 9 px and
+  anything else from 7.5 px (a body drop's 4.2 px, in the solver's terms). Drop pairs carry current
+  (`eachDropPair`).
 - **Hits:** a drop coming within 10 px of a body, moving in, after 4 steps out of the solver's reach of it, goes to
   the impact functions as a Box2D hit does, with the speed it came in at. Notes, note blocks, sparks and glass
   breaking hear it. Water lying still makes no hits.
 - **Crowded pours:** a drop put down closer than 6 px to another waits where it was put (drawn, in the world) and
-  joins the liquid when it has room. A drop put down inside a body is moved out to its nearest edge first.
+  joins the liquid when it has room. A drop put down inside or against a body starts 6.5 px off its nearest edge,
+  where water rests: closer, the solver would throw it off hard and push the body the other way.
 - **Air and time:** a drop loses water's `frictionAir` to the air each step, as body drops do, and near a time hole
   it lives through only its part of each step.
 - **Blasts** push a particle drop as wide as its diameter.
@@ -558,9 +561,39 @@ as before: every check below gives `[]` after each part.
 3. **A single drop can't be grabbed or carry a thruster** (as the plan says).
 4. **Drops rest closer together** (7.8 px apart, centre to centre) and keep about 7 px off what they lie on.
 5. **A pour onto a full spot waits** and runs off instead of pushing the water there aside.
+6. **Until stage 4, water mixes with acid and boils under burning oil about a third as much** (see the table above).
+7. **Two fire scenes come out a little different:** ice beside a fire melts less, and water on hot paper boils
+   off more slowly.
 
-**Not checked one by one yet:** boiling to steam, condensing, sour water, melting ice and fans with particles. They
-go through the store's loops and the touches, as the checked rules do, but no scene compares them yet.
+**Water's other rules, old water and particles side by side** (firelab's water scenes run 62 s, drops counted with
+the store; `dev/lab/rulesweep.js` for the rest):
+
+| Scene | Body drops | Particles |
+|---|---|---|
+| douse: a burning heap, 200 drops poured on | 137 water left, 4 still burning, steam 200 | 110 left, 5 still burning, steam 221 |
+| cell-douse: 8 drops on a burning log | steam 33 | steam 34 |
+| ice-lava: lava drops on ice | 3 meltwater left, steam 30 | 5 left, steam 28 |
+| ice-fire: ice beside a burning log | 60 drops of meltwater, which reach the log and put it out at 4.8 s | about 35; the log burns down |
+| molten-water: water on molten glass | all boils, steam 289 | all boils, steam 320 |
+| gas-rain: steam under a cold slab | 20 drips | 19 drips |
+| stone-quench: water on 800 °C stone | 76 left, steam 43 | 80 left, steam 34 |
+| wet-paper: wet paper by a torch | steam 119 | steam 74 |
+| oil-water: burning oil on a pond | steam 19 | steam 6 |
+| powder-wet: water on gunpowder | none lights | none lights |
+| a hole by a pool of 100 drops | eats 87 | eats 89 |
+| portals | all 36 go through | all 36 |
+| a fan blowing along the floor | the pool stays, the farthest drop at x 393 | the pool stays, a few blown to x 553 |
+| 30 acid drops into a pond | 22 acid left, 43 sour water | 29 acid left, 18 sour water |
+
+So every rule works with particle water. Where the numbers part:
+- **Water meets body drops less often** (acid, oil, still bodies until stage 4): water thins acid and boils under
+  burning oil about a third as much. A hit is a drop coming into reach of a thing, and particle water stays in
+  reach where body drops jostle and touch again. Stage 4 makes acid and oil particles, and mixing then goes by
+  pairs.
+- **Ice by a fire** makes about half the meltwater, and it no longer climbs high enough in its trench to put the
+  fire out.
+- **Water on hot paper boils off more slowly** (steam 74 against 119): water lying on a thin thing touches less of
+  it.
 
 ### Stage 4: acid, oil, lava, tar, molten glass. Large, one kind at a time.
 
