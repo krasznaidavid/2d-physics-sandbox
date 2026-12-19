@@ -10,6 +10,8 @@ import { initShapePicker } from './ui/shape-picker.js';
 import { initClipboard } from './tools/clipboard.js';
 import { initArena } from './physics/arena.js';
 import { initCollisions } from './physics/collisions.js';
+import { initGadgets } from './toys/gadgets/index.js';
+import { initGadgetToolPanels } from './ui/gadget-panel.js';
 import { initGas } from './physics/gas.js';
 import { initFuels } from './physics/fuels.js';
 import { initElectricity } from './physics/electricity.js';
@@ -78,6 +80,8 @@ initLoupe();
 initShapePicker();
 initClipboard();
 initCollisions();
+initGadgets();
+initGadgetToolPanels();
 initGas(blast); // (hydrogen goes off with the bomb's blast, small)
 initFuels();
 initElectricity();

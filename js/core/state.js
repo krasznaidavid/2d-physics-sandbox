@@ -124,6 +124,11 @@ export const state = {
     magnetFixed: true,
     fanPower: 1,
     fanFixed: true,
+    // The Spring pad and Bumper tools' settings (toys/gadgets/pads.js) and a pad being aimed
+    springHeight: 250, // px it throws to
+    springFixed: true,
+    bumperKick: 1,
+    springStart: null,
     // The Liquid Dispenser's options (toys/dispensers.js) and the drag in progress
     dispenserKind: 'water',
     dispenserVolume: 1, // drop size, as a multiple of an ordinary water drop

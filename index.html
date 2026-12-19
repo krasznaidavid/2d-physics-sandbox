@@ -229,6 +229,12 @@
         <button data-group="machines" data-tool="dispenser" data-overflow="5.7" data-label="Dispenser" class="tool-btn group relative flex items-center justify-center w-10 h-10 rounded-xl text-zinc-400 hover:text-white hover:bg-white/10 transition-all shrink-0 cursor-pointer" title="Liquid / Sand Dispenser (Drag to place, pouring the way you drag while physics runs)">
             <i data-lucide="fuel" class="w-5 h-5"></i>
         </button>
+        <button data-group="machines" data-tool="springpad" data-overflow="5.65" data-label="Spring pad" class="tool-btn group relative flex items-center justify-center w-10 h-10 rounded-xl text-zinc-400 hover:text-white hover:bg-white/10 transition-all shrink-0 cursor-pointer" title="Spring pad (Click to place; drag to aim it. Throws what lands on it to a set height)">
+            <i data-lucide="chevrons-up" class="w-5 h-5"></i>
+        </button>
+        <button data-group="machines" data-tool="bumper" data-overflow="5.6" data-label="Bumper" class="tool-btn group relative flex items-center justify-center w-10 h-10 rounded-xl text-zinc-400 hover:text-white hover:bg-white/10 transition-all shrink-0 cursor-pointer" title="Bumper (Click to place. Kicks away whatever hits it)">
+            <i data-lucide="circle-dot" class="w-5 h-5"></i>
+        </button>
 
         <!-- Electric -->
         <button data-group="electric" data-tool="battery" data-overflow="5.75" data-label="Battery" class="tool-btn group relative flex items-center justify-center w-10 h-10 rounded-xl text-zinc-400 hover:text-white hover:bg-white/10 transition-all shrink-0 cursor-pointer" title="Battery (Click to place; touch both ends with metal)">
@@ -602,6 +608,25 @@
                 <p class="text-[10px] text-zinc-400 leading-snug">Drag the way it should blow. A loose fan is pushed back: put one on a car or a raft to drive it.</p>
             </div>
 
+            <!-- Spring pad Sub-options (js/ui/gadget-panel.js builds its sliders into springpadControls) -->
+            <div id="springpadOptions" class="hidden flex-col gap-2 bg-black/30 p-2.5 rounded-xl border border-white/5">
+                <label class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Spring pad</label>
+                <div id="springpadControls" class="flex flex-col gap-2"></div>
+                <label class="flex items-center justify-between pt-0.5 cursor-pointer">
+                    <span class="text-xs text-zinc-300">Fixed in place</span>
+                    <input id="springpadFixedToggle" type="checkbox" checked class="sr-only peer">
+                    <div class="w-8 h-4 bg-white/10 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all relative peer-checked:bg-sky-500"></div>
+                </label>
+                <p class="text-[10px] text-zinc-400 leading-snug">Click to place it facing up, or drag the way it should throw. It throws what lands on it to the same height every time, so a ledge up there is easy to reach.</p>
+            </div>
+
+            <!-- Bumper Sub-options (js/ui/gadget-panel.js builds its slider into bumperControls) -->
+            <div id="bumperOptions" class="hidden flex-col gap-2 bg-black/30 p-2.5 rounded-xl border border-white/5">
+                <label class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Bumper</label>
+                <div id="bumperControls" class="flex flex-col gap-2"></div>
+                <p class="text-[10px] text-zinc-400 leading-snug">Click to place a fixed post. Whatever hits it is kicked away from its middle, at least as fast as it came in.</p>
+            </div>
+
             <!-- Pulley Sub-options -->
             <div id="pulleyOptions" class="hidden flex-col gap-2 bg-black/30 p-2.5 rounded-xl border border-white/5">
                 <label class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Pulley</label>
@@ -674,6 +699,12 @@
                         <button id="selectDispenserRefillBtn" type="button" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-white/5 hover:bg-white/15 text-zinc-300 cursor-pointer disabled:opacity-40 disabled:cursor-default disabled:hover:bg-white/5" title="Fill the tank up again">Refill</button>
                     </div>
                     <div id="selectDispenserControls" class="flex flex-col gap-2"></div>
+                </div>
+                <!-- Selected level elements of one kind: their settings (js/ui/gadget-panel.js builds them into
+                     selectGadgetControls) -->
+                <div id="selectGadget" class="hidden flex-col gap-2">
+                    <span id="selectGadgetName" class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500"></span>
+                    <div id="selectGadgetControls" class="flex flex-col gap-2"></div>
                 </div>
                 <div id="selectProps" class="hidden flex-col gap-2">
                     <div id="selectMaterialRow" class="flex flex-col gap-2">

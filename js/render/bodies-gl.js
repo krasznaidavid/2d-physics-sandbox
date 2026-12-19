@@ -330,7 +330,7 @@ export function drawsNothing(meta) {
 // Toys that move their parts, the car, melting, a fresh crack's or a note's flash (drawing them fades the flash) go to
 // the canvas, and so does whatever changingLook can't lay over pictures.
 function lookOf(b, meta) {
-    if (meta.magnet || meta.battery || meta.lamp || meta.pulleyWheel || meta.fan || meta.dispenser || meta.carWheel || meta.carLook || meta.isHero) return null;
+    if (meta.magnet || meta.battery || meta.lamp || meta.pulleyWheel || meta.fan || meta.dispenser || meta.gadget || meta.carWheel || meta.carLook || meta.isHero) return null;
     if (meta.melt > 0 || meta.crackFlash > 0 || meta.flash > 0) return null;
     if (!meta.material) return NO_LOOK;
     return changingLook(b, meta);

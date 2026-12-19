@@ -9,8 +9,9 @@
 //                                                               circle: pressed at its middle, let go one radius away)
 //   a path     freehand, fluid, spray, chain, [x0, y0, x1, y1, ...] dragged through these points, straight
 //              jelly                                            between them (a jelly shorter than 26 px is a block)
-//   a point    blackhole, magnet, bomb        [x, y]            a click (a bomb also turns gravity on: Go)
-//   a fan      fan, dispenser                 [x, y, angle]     pressed at x, y, dragged the way it blows (or pours)
+//   a point    blackhole, magnet, bomb,       [x, y]            a click (a bomb also turns gravity on: Go)
+//              bumper
+//   a fan      fan, dispenser, springpad      [x, y, angle]     pressed at x, y, dragged the way it blows (pours, throws)
 //   two clicks portal                         [ax, ay, bx, by]  the orange portal, then the blue one
 //   pulley     a click or a path              [x, y]            a wheel there (one point: a click)
 //                                             [x0, y0, ...]     a rope: pressed at the first point, dragged through the
@@ -26,7 +27,8 @@ export const FAMILY = {
     shape: 'box',
     freehand: 'path', fluid: 'path', spray: 'path', chain: 'path', jelly: 'path',
     blackhole: 'point', magnet: 'point', bomb: 'point', battery: 'point', lamp: 'point', zap: 'point',
-    fan: 'fan', dispenser: 'fan',
+    fan: 'fan', dispenser: 'fan', springpad: 'fan',
+    bumper: 'point',
     portal: 'clicks',
     pulley: 'path' // (one point is a click: a wheel)
 };

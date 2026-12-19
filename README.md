@@ -136,6 +136,12 @@ campaign's levels (see Editing the campaign's levels). There is no build step. T
   that come out of a hole. A hole without a behaviour does exactly what holes always did: every behaviour that
   touches the physics acts only on holes that have it. `js/render/holes.js` draws the holes and
   `holes-lens.js` bends the picture around them (WebGL); feeding goals are in `js/challenges/feeding.js`.
+- `js/toys/gadgets/`: the level elements (`docs/level-elements.md`: spring pads, conveyors, sticky patches,
+  cannons, switches and gates, built stage by stage). Each is a body whose `customMeta.gadget` is `{ kind, ... }`;
+  `index.js` holds a row per kind and steps the ones in the world (`worldGadgets()` in `js/core/engine.js`) before
+  and after the physics step, and `channels.js` works out the six switch channels from the switches each step. A
+  conveyor's surface speed is the body's own (`Body.setSurfaceSpeed`), and a pressure plate's load is
+  `weightOn(body)` in `js/physics/contacts.js`. Their lab is `js/dev/gadgetlab.js`.
 - `levels/`: the campaign's levels, one JSON file each (see Editing the campaign's levels);
   `js/challenges/levels.js` lists them in play order.
 - `js/challenges/`: challenge mode, level packs, progress and scoring; `kit.js` makes the golden ball, spikes and
@@ -377,7 +383,7 @@ sub-folder, open both versions as `<iframe>`s in one page and call `simTimes` on
   to run a rope over them, and drag a rope's end to tie it again (see Toys). Its panel sets the wheels' size, whether the next ropes are
   Breakable and at what pull they snap, and whether they are Wooden.
 - The toolbar holds its tools in groups: **Draw** (Freehand, Shape, Spray, Jelly, Liquid, Kaleidoscope), **Build**
-  (Rope, Wall, Terrain, Joint, Pulley, Portal, Note block), **Machines** (Thruster, Car, Fan, Magnet, Dispenser),
+  (Rope, Wall, Terrain, Joint, Pulley, Portal, Note block), **Machines** (Thruster, Car, Fan, Magnet, Dispenser, Spring pad, Bumper),
   **Electric** (Battery, Zap, Lamp) and **Destroy** (Bomb, Black hole, Hole gun, Laser, Blowtorch, Hammer, Drill,
   Welder); Select, Grab and the eraser stand on their own. A group's button shows the tool last used from it (a
   small corner mark says it holds more): a click takes that tool and opens the group's tools beside the bar, and
@@ -572,6 +578,13 @@ since the world is wide; "Play upright anyway" carries on. The menus work either
   dropped like anything else. Wires touching, pinned or welded together, fixed wires drawn onto each other, and a
   Pulley's metal cable between the things it is tied to, all carry it. What it heats lights paper, melts things and
   sets off TNT as heat from anything else would.
+- **Spring pad**: click to place one facing up, or drag the way it should throw. Whatever lands on its face is
+  thrown along its up to the height its panel sets (40 to 800 px, 250 to start), every time, whatever it weighs and
+  however it fell (it allows for gravity and the thing's own air drag), and keeps its speed across the pad, so a
+  ball rolling over it goes up and on. Things heavier than a car are thrown lower. A loose pad (its panel's Fixed in
+  place off) is pushed back as hard as it throws. Select a placed one to change its height.
+- **Bumper**: click to place a fixed post. Whatever hits it is kicked away from its middle at its kick speed (the
+  panel: 0.5x to 3x), or as fast as it came in if that was faster. It flashes and dings.
 - **Fan**: drag to place one blowing the way of the drag. The wind pushes things by their size, not their weight,
   so paper, balloons, drops and sand fly; it blows smoke and steam along, and a loose fan is pushed back, so one on
   a car or a raft drives it. Its panel sets the power and whether it is fixed.

@@ -7,7 +7,7 @@
 // - box2dAdded, box2dRemoved and box2dCleared, called by worldAdd, worldRemove and worldClear, give what
 //   comes into the world a Box2D body or joint and take it away from what leaves
 import {
-    destroyBody, passOnInertia, passOnMass, passOnSpin, passOnTransform, passOnType, passOnVelocity, rebuildBody,
+    destroyBody, passOnInertia, passOnMass, passOnSpin, passOnSurfaceSpeed, passOnTransform, passOnType, passOnVelocity, rebuildBody,
     realizeBody
 } from './body.js';
 import { forgetContacts } from './contacts.js';
@@ -62,6 +62,13 @@ Object.assign(Body, {
         ModelBody.setSpeed(body, speed);
         if (body.isParticle) return particleMoved(body);
         passOnVelocity(body);
+    },
+    // How fast body's surface runs round its outline, px a step, clockwise on screen (a flat belt's top carries things
+    // right, its underside left: a conveyor, docs/level-elements.md); 0 for none. Not Matter's: the game's own, kept on
+    // the body as surfaceSpeed.
+    setSurfaceSpeed(body, speed) {
+        body.surfaceSpeed = speed || 0;
+        passOnSurfaceSpeed(body);
     },
     setAngularVelocity(body, velocity) {
         ModelBody.setAngularVelocity(body, velocity);

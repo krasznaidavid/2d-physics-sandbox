@@ -1,7 +1,8 @@
 // The things touching just now, and how hard things hit as they meet. This is the one place the rest of the
 // game reads them from, so it doesn't depend on how the physics engine keeps them (Box2D's events, read in
 // box2d/contacts.js).
-import { contactPointsOf, eachBox2DContact, onBox2DImpact, someTouching } from './box2d/contacts.js';
+import { contactPointsOf, eachBox2DContact, onBox2DImpact, pushOnBody, someTouching } from './box2d/contacts.js';
+import { PER_SECOND, b2 } from './box2d/world.js';
 import { eachParticleTouch, onParticleImpact, particleTouchPoint, someParticleTouching } from './drops/particles.js';
 
 // fn(a, b, contact) for each two things touching after the last step. a and b are whole bodies, never a
@@ -43,4 +44,13 @@ export function touchingAny(body, fn) {
 export function onImpact(fn) {
     onBox2DImpact(fn);
     onParticleImpact(fn);
+}
+
+// How much weight rested on body in the last step, as the mass that would press on it that hard under the gravity there
+// is now (a pressure plate's load: docs/level-elements.md): the push on its contacts, so a stack counts its whole
+// weight, and a thing that hits it counts for more while it lands. 0 with no gravity.
+export function weightOn(body) {
+    const g = Math.hypot(b2.gravityX, b2.gravityY); // (px a second², the world's: box2d/world.js)
+    if (!(g > 0)) return 0;
+    return pushOnBody(body) / (g / PER_SECOND);
 }

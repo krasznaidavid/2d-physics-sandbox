@@ -26,6 +26,7 @@ import { pulleyGrab, pulleyPointerDown, pulleyPointerMove, pulleyPointerUp } fro
 import { weldAlong } from '../tools/welder.js';
 import { dispenserAngle, makeDispenser } from '../toys/dispensers.js';
 import { makeFan } from '../toys/fans.js';
+import { makeBumper, makeSpringPad } from '../toys/gadgets/pads.js';
 import { makeMagnet } from '../toys/magnets.js';
 import { makeBattery } from '../toys/battery.js';
 import { makeLamp } from '../toys/lamp.js';
@@ -404,6 +405,18 @@ function pointerDownAt(e) {
         state.fanStart = pt;
         return;
     }
+    if (tool === 'springpad') {
+        state.springStart = pt; // it is placed on release, throwing the way of the drag
+        return;
+    }
+    if (tool === 'bumper') {
+        addDrawn(mirrorsOf(pt).map(p => {
+            const bumper = makeBumper(p, state.bumperKick);
+            return bumper && { bodies: [bumper], constraints: [] };
+        }).filter(Boolean));
+        autoSaveScene();
+        return;
+    }
     if (tool === 'dispenser') {
         state.dispenserStart = pt; // it pours on release, aimed by the drag (toys/dispensers.js)
         return;
@@ -755,6 +768,21 @@ function handlePointerUpInner(e) {
         addDrawn(mirrorsOf(from).map((p, i) => {
             const fan = makeFan(p, angle + mirrorAngle(i));
             return fan && { bodies: [fan], constraints: [] };
+        }).filter(Boolean));
+        autoSaveScene();
+        return;
+    }
+
+    if (state.springStart) {
+        // It throws the way of the drag (a click: straight up): its up is the drag's way
+        const from = state.springStart;
+        state.springStart = null;
+        const dx = pt.x - from.x;
+        const dy = pt.y - from.y;
+        const angle = Math.hypot(dx, dy) >= 10 ? Math.atan2(dx, -dy) : 0;
+        addDrawn(mirrorsOf(from).map((p, i) => {
+            const pad = makeSpringPad(p, angle + mirrorAngle(i), state.springHeight, state.springFixed);
+            return pad && { bodies: [pad], constraints: [] };
         }).filter(Boolean));
         autoSaveScene();
         return;

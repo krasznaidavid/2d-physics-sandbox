@@ -34,6 +34,7 @@ import { drawWorkshop } from './render/workshop.js';
 import { torchStep } from './tools/blowtorch.js';
 import { applyDispensers, pouringNow } from './toys/dispensers.js';
 import { applyFans } from './toys/fans.js';
+import { gadgetsAfterStep, gadgetsBeforeStep } from './toys/gadgets/index.js';
 import { applyMagnets } from './toys/magnets.js';
 import { drawInteractivePreviews, drawParticles } from './render/overlays.js';
 import { resolutionFrame } from './render/resolution.js';
@@ -76,6 +77,7 @@ export function physicsStep() {
     applyMagnets(all);
     applyFans(all);
     applyDispensers(all);
+    gadgetsBeforeStep();
     torchStep();
     stepMotorsThrustersAndBreakables();
     stepSoftBodies();
@@ -84,6 +86,7 @@ export function physicsStep() {
     Engine.update(engine, FIXED_DT);
     turnRopeEnds();
     stepParticles(engine);
+    gadgetsAfterStep();
     if (state.portals.length > 0 || state.attractors.length > 0) {
         const bodies = bodiesAndDrops();
         const constrained = collectConstrainedBodies();

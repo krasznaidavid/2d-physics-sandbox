@@ -30,6 +30,9 @@ let worldChanges = 0;
 // through these: physics/electricity.js runs only while there is one (docs/electricity.md)
 const sources = new Set();
 const generators = new Set();
+// The level elements in the world (customMeta.gadget: docs/level-elements.md), for the same reason: their step
+// (js/toys/gadgets/) runs only while there is one
+const gadgets = new Set();
 function noteSources(things, add) {
     if (!things) return;
     if (Array.isArray(things)) {
@@ -46,6 +49,10 @@ function noteSources(things, add) {
         if (add) sources.add(things);
         else sources.delete(things);
     }
+    if (m && m.gadget && things.type !== 'constraint') {
+        if (add) gadgets.add(things);
+        else gadgets.delete(things);
+    }
     if (m && m.generator && things.type === 'constraint') {
         if (add) generators.add(things);
         else generators.delete(things);
@@ -59,6 +66,11 @@ export function worldSources() {
 // The joints set to make a current as they turn (docs/electricity.md, stage 5)
 export function worldGenerators() {
     return generators;
+}
+
+// The level elements in the world (docs/level-elements.md)
+export function worldGadgets() {
+    return gadgets;
 }
 
 // A list holding drops' handles (physics/drops/particles.js): those go to the liquid, the rest to the world. (A list
@@ -101,6 +113,7 @@ export function worldClear() {
     clearParticles();
     sources.clear();
     generators.clear();
+    gadgets.clear();
     box2dCleared();
     worldChanges++;
 }

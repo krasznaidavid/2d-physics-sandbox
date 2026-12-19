@@ -1327,6 +1327,11 @@ function stepOnce(stepper = physicsStep) {
     stepper();
 }
 
+// The bodies the scene built last watches, by name (another lab's measuring: js/dev/gadgetlab.js)
+export function watched() {
+    return current ? current.watch : {};
+}
+
 // For the Rewind check (rewindlab.js): where the scene built last stands (its step count, the torches still held
 // and the events still to come), and that put back, so the same steps can be stepped twice
 export function harnessMark() {

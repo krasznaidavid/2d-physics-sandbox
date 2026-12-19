@@ -19,6 +19,7 @@ import { drawCrackFlash, drawMaterialBody, drawStrokeEnds, traceRough } from './
 import { drawDispenser, pourGhosts } from './dispensers.js';
 import { beginBodies, drawsNothing, flushBodies, forgetGone, keepBody } from './bodies-gl.js';
 import { drawBattery, drawFan, drawLamp, drawMagnet } from './workshop.js';
+import { drawGadget } from './gadgets.js';
 import { drawPulleyWheel } from './pulleys.js';
 import { allDrops, bodiesAndDrops, isDrop } from '../physics/drops/index.js';
 
@@ -256,6 +257,7 @@ function drawRigidBody(b, meta) {
     if (meta.lamp) return drawLamp(b, meta);
     if (meta.pulleyWheel && b.circleRadius) return drawPulleyWheel(b);
     if (meta.fan) return drawFan(b, meta);
+    if (meta.gadget) return drawGadget(b, meta);
     if (meta.dispenser) return drawDispenser(b, meta);
     if (meta.carWheel && b.circleRadius) return drawCarWheel(b, meta, meltFade);
     if (meta.carLook) return drawCarBody(b, meta, color, meltFade);

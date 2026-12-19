@@ -137,6 +137,31 @@ export function someTouching(body, fn) {
     return hit;
 }
 
+// How hard things pressed on body in the last step: Box2D's totalNormalImpulse at every point where something touches it,
+// added up (mass x px a second; drops are not in it). The total is what the contact gave over the whole step, all four
+// substeps: a resting stack reads its weight exactly and steadily (js/dev/gadgetlab.js plates()); normalImpulse is the
+// last substep's alone (a quarter of it). A pressure plate's load (docs/level-elements.md): a few bodies, read through
+// the bindings.
+export function pushOnBody(body) {
+    const rec = body._b2;
+    if (!rec || !rec.id) return 0;
+    const cap = B.b2Body_GetContactCapacity(rec.id);
+    if (cap === 0) return 0;
+    const list = B.b2Body_GetContactData(rec.id, cap); // (copies: deleted below)
+    let sum = 0;
+    for (let i = 0; i < list.length; i++) {
+        const d = list[i];
+        const m = d.manifold; // (a reference into d: never deleted)
+        for (let q = 0; q < m.pointCount; q++) {
+            const p = m.GetPoint(q); // (a copy)
+            sum += p.totalNormalImpulse;
+            p.delete();
+        }
+        d.delete();
+    }
+    return sum;
+}
+
 // For the check in js/dev/steplab.js: what the game reads of contact entry e
 export function manifoldOf(e) {
     const out = { fetched: false, depthNow: 0, pointNow: null, hasPoint: false };

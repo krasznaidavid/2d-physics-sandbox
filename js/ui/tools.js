@@ -141,6 +141,16 @@ export const TOOL_META = {
         desc: 'Drag to place a dispenser pouring the way you drag (a click pours straight down). It pours water, sand, acid, lava, ash, oil or gunpowder; while physics runs it pours drops at the set rate, each the set volume, until the tank reaches its capacity.',
         cursor: 'crosshair'
     },
+    springpad: {
+        title: 'Spring pad',
+        desc: 'Click to place a spring pad, or drag the way it should throw. Whatever lands on it is thrown to the set height, every time.',
+        cursor: 'crosshair'
+    },
+    bumper: {
+        title: 'Bumper',
+        desc: 'Click to place a bumper. Whatever hits it is kicked away from its middle, at least as fast as it came in.',
+        cursor: 'crosshair'
+    },
     pulley: {
         title: 'Pulley',
         desc: 'Click to place a wheel: fixed in the air or on something fixed, riding on something loose. Drag from one thing (or empty space) to pull a rope out: pull it round a wheel and it wraps the way you go round, pull back and it comes off. Let go on another thing to tie it. Drag the end of a rope to tie it again. A wheel riding on a load halves the pull it needs.',
@@ -229,6 +239,8 @@ export function selectTool(toolName) {
     togglePanel('batteryOptions', toolName === 'battery');
     togglePanel('lampOptions', toolName === 'lamp');
     togglePanel('fanOptions', toolName === 'fan');
+    togglePanel('springpadOptions', toolName === 'springpad');
+    togglePanel('bumperOptions', toolName === 'bumper');
     togglePanel('pulleyOptions', toolName === 'pulley');
     togglePanel('dispenserOptions', toolName === 'dispenser');
     togglePanel('noteOptions', toolName === 'note');

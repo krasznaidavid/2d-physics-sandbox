@@ -7,11 +7,11 @@ import { recordPoseSnapshot, wakeBody } from './body-utils.js';
 import { applyMaterial } from './materials.js';
 
 // The toys that are bodies with settings of their own, and draw themselves: a material or a colour is not for them
-export const TOY_KEYS = ['dispenser', 'fan', 'magnet'];
+export const TOY_KEYS = ['dispenser', 'fan', 'magnet', 'gadget'];
 // What a toy keeps that is not a setting: how far a dispenser has poured, and what the Select tool scaled it by
 const TOY_RUNTIME = ['remaining', 'carry', 'size'];
 
-// The toy a body is ('dispenser', 'fan', 'magnet'), or null
+// The toy a body is ('dispenser', 'fan', 'magnet', 'gadget': a level element), or null
 export function toyOf(b) {
     const meta = b.customMeta;
     return (meta && TOY_KEYS.find(key => meta[key])) || null;

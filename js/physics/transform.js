@@ -180,7 +180,7 @@ export function scaleBodies(bodies, pivot, k) {
             scaleCarLook(meta.carLook, k);
         }
         // A dispenser, fan or magnet draws itself, and pours, blows or pulls from its face, at its size
-        const toy = meta.dispenser || meta.fan || meta.magnet;
+        const toy = meta.dispenser || meta.fan || meta.magnet || meta.gadget;
         if (toy) toy.size = (toy.size > 0 ? toy.size : 1) * k;
         settle(b);
     }

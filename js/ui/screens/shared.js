@@ -12,7 +12,7 @@ import { BTN, BTN_PRIMARY, drawIcons, escapeHtml, icon } from './kit.js';
 
 const TOOL_NAMES = {
     freehand: 'Ink', shape: 'Shape', spray: 'Spray', jelly: 'Jelly', fluid: 'Liquid', chain: 'Rope', wall: 'Platform',
-    joint: 'Joint', thruster: 'Thruster', bomb: 'Bomb', blackhole: 'Black hole', holegun: 'Hole gun', laser: 'Laser', blowtorch: 'Blowtorch', hammer: 'Hammer', drill: 'Drill', welder: 'Welder', magnet: 'Magnet', fan: 'Fan', dispenser: 'Dispenser', portal: 'Portals', note: 'Note block'
+    joint: 'Joint', thruster: 'Thruster', bomb: 'Bomb', blackhole: 'Black hole', holegun: 'Hole gun', laser: 'Laser', blowtorch: 'Blowtorch', hammer: 'Hammer', drill: 'Drill', welder: 'Welder', magnet: 'Magnet', fan: 'Fan', springpad: 'Spring pad', bumper: 'Bumper', dispenser: 'Dispenser', portal: 'Portals', note: 'Note block'
 };
 const GRAVITY_NAMES = { down: 'Gravity down', zero: 'Zero-G', up: 'Gravity up' };
 

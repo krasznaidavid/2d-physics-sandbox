@@ -19,6 +19,7 @@ import { bellyOf, spitOut } from '../toys/holes/belly.js';
 import { horizonOf, powerOf, spinOf } from '../toys/holes/size.js';
 import { refillDispenser, setDispenserField } from '../toys/dispensers.js';
 import { makeDispenserControls } from './dispenser-panel.js';
+import { GADGET_SETTINGS, makeGadgetControls } from './gadget-panel.js';
 import { makeHoleControls } from './hole-panel.js';
 import { showToast } from './toast.js';
 import { copySelection, cutSelection, duplicateSelection, hasClipboard, pasteClipboard } from '../tools/clipboard.js';
@@ -195,6 +196,50 @@ const dispenserSource = {
     }
 };
 
+// ---- Selected level elements (docs/level-elements.md) -----------------------------------------------------
+// The controls of their kind, when the elements selected are all of one kind that has settings; built again when the
+// kind changes. tools/select.js keeps each change as one undo step.
+const GADGET_NAMES = { spring: 'Spring pad', bumper: 'Bumper' };
+let gadgetControls = null;
+let gadgetKindShown = null;
+
+const selectedGadgets = () => selection().filter(b => b.customMeta.gadget);
+
+function gadgetKindOf(sel) {
+    const list = sel.filter(b => b.customMeta.gadget);
+    if (list.length === 0) return null;
+    const kind = list[0].customMeta.gadget.kind;
+    return list.every(b => b.customMeta.gadget.kind === kind) && (GADGET_SETTINGS[kind] || []).length > 0 ? kind : null;
+}
+
+function showGadgets(sel) {
+    const kind = gadgetKindOf(sel);
+    show($('selectGadget'), !!kind);
+    if (!kind) return;
+    if (kind !== gadgetKindShown) {
+        gadgetKindShown = kind;
+        $('selectGadgetName').textContent = GADGET_NAMES[kind] || kind;
+        gadgetControls = makeGadgetControls($('selectGadgetControls'), kind, {
+            read() {
+                const list = selectedGadgets();
+                if (list.length === 0) return null;
+                const out = {};
+                for (const s of GADGET_SETTINGS[kind]) out[s.field] = shared(list, b => b.customMeta.gadget[s.field]);
+                return out;
+            },
+            write(field, value) {
+                for (const b of selectedGadgets()) b.customMeta.gadget[field] = value;
+            },
+            begin: () => beginEdit(),
+            end: () => {
+                endEdit();
+                refresh();
+            }
+        });
+    }
+    gadgetControls.sync();
+}
+
 // How full the selected tanks are, together. Runs on a timer while one is selected: they pour as physics runs.
 function refreshDispenserGauge() {
     const list = selectedDispensers();
@@ -238,6 +283,7 @@ function refresh() {
     const tanks = sel.filter(b => b.customMeta.dispenser);
     show($('selectProps'), sel.length > 0);
     show($('selectDispenser'), tanks.length > 0);
+    showGadgets(sel);
     watchDispensers(tanks.length > 0);
     if (tanks.length > 0) {
         dispenserControls.sync();

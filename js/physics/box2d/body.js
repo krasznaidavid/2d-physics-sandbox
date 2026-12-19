@@ -50,11 +50,20 @@ function gripOf(body) {
     return body.frictionStatic > 1 ? BigInt(Math.round(body.frictionStatic * 1000)) : 0n;
 }
 
+// How fast body's surface runs round its outline (a conveyor: docs/level-elements.md), as Box2D's tangent speed in px a
+// second: its own surfaceSpeed (px a step, set by Body.setSurfaceSpeed), 0 for every other body. Box2D's runs
+// anticlockwise on screen (y down) for a positive speed, whichever shape touches it (js/dev/gadgetlab.js surface()); the
+// game's runs clockwise, like a wheel turning clockwise, so a flat belt's top carries things right: hence the minus.
+function surfaceOf(body) {
+    const v = body.surfaceSpeed;
+    return v ? -v * PER_SECOND : 0;
+}
+
 // The shared body and shape definitions are written field by field, and each field written crosses into
 // the module: only what differs from the last body is written (the pieces of one bitten or broken body,
 // which come in a row, differ in little but where they are). What was last written into each:
 const bdNow = { type: null, damping: NaN, fixedRotation: null };
-const sdNow = { density: NaN, friction: NaN, restitution: NaN, grip: -1n, group: NaN, category: NaN, mask: NaN, sensor: null };
+const sdNow = { density: NaN, friction: NaN, restitution: NaN, grip: -1n, surface: NaN, group: NaN, category: NaN, mask: NaN, sensor: null };
 let sdMaterial = null; // b2.shapeDef's material and filter: references into it (see world.js), never deleted
 let sdFilter = null;
 
@@ -79,6 +88,8 @@ function prepareShapeDef(body) {
     if (body.restitution !== now.restitution) m.restitution = now.restitution = body.restitution;
     const grip = gripOf(body);
     if (grip !== now.grip) m.userMaterialId = now.grip = grip;
+    const surface = surfaceOf(body);
+    if (surface !== now.surface) m.tangentSpeed = now.surface = surface;
     const filter = body.collisionFilter;
     const group = body.customMeta && body.customMeta.isJellyNode ? 0 : filter.group | 0;
     const category = filter.category >>> 0;
@@ -320,6 +331,20 @@ export function passOnSpin(body) {
     const rec = body._b2;
     if (!rec || rec.isStatic) return;
     B.b2Body_SetAngularVelocity(rec.id, body.angularVelocity * PER_SECOND);
+}
+
+// A new surface speed (Body.setSurfaceSpeed): each shape's surface material gets it. Box2D reads it for each contact
+// as the step begins, so the next step carries things at the new speed.
+export function passOnSurfaceSpeed(body) {
+    const rec = body._b2;
+    if (!rec) return; // (realizeBody gives a body put in the world its speed: prepareShapeDef)
+    const surface = surfaceOf(body);
+    for (const s of rec.shapes) {
+        const mat = B.b2Shape_GetSurfaceMaterial(s); // a copy: deleted below
+        mat.tangentSpeed = surface;
+        B.b2Shape_SetSurfaceMaterial(s, mat);
+        mat.delete();
+    }
 }
 
 // Fixed in place or loose (Matter's Body.setStatic)
