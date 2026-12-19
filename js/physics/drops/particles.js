@@ -29,7 +29,11 @@ if (particlesOn) {
 
 // The kinds that are particles, and their index in the solver (with its mass relative to water's, viscosity,
 // beading and grain flags)
-const KINDS = { water: { index: 0, mass: 1, viscous: 0, tensile: false, powder: false } };
+const KINDS = {
+    water: { index: 0, mass: 1, viscous: 0, tensile: false, powder: false },
+    // (mass: the kind's density against water's, js/matter/drops.js: acid 0.8 to water's 0.7)
+    acid: { index: 1, mass: 0.8 / 0.7, viscous: 0, tensile: false, powder: false }
+};
 export const isParticleKind = kind => particlesOn && KINDS[kind] !== undefined;
 
 const RADIUS = 5.8;                 // the solver's drop radius (its drops interact within a diameter of each other)
@@ -426,6 +430,12 @@ export function stepParticles(engine) {
         passShapes();
     }
     views();
+    if (kindsFor !== version) {
+        kindsFor = version;
+        const seen = new Set();
+        for (let k = 0; k < handles.length && seen.size < 2; k++) seen.add(handles[k].kind);
+        kindsMet = seen.size;
+    }
     if (waiting.length > 0) letIn();
     passBodies();
     passPushes();
@@ -484,6 +494,7 @@ export function stepParticles(engine) {
         handles.length = k;
         version++;
     }
+    if (kindsMet > 1) readPairHits();
     if (hits > 0) fireImpacts();
 }
 let stamp = 0;
@@ -491,9 +502,9 @@ const handleAt = [];          // the drop at each index of the solver's arrays a
 
 // ---- Drop against drop ---------------------------------------------------------------------------------------------
 // fn(a, b, contact) for each two drops touching after the last step (their drawn circles within a px of meeting), of
-// kinds that have a rule together: water with water, which carries a current (physics/electricity.js). Not part of
-// eachContact: a pool has thousands of these, and only those rules ask for them.
-const PAIR_RULES = new Set(['water|water']);
+// kinds, as Box2D handed out every drop touching a drop: the rules pick the pairs they mean (electricity.js: those
+// that conduct; fluids.js soakStep: acid with water or acid). Not part of eachContact: a pool has thousands of these,
+// and only those rules ask for them.
 const pairContact = { sensor: false, depth: 0, point: null, entry: null, particle: -1 };
 export function eachDropPair(fn) {
     if (!w || handles.length === 0) return;
@@ -505,7 +516,7 @@ export function eachDropPair(fn) {
     const D = RADIUS * 2;
     for (let c = 0; c < count; c++) {
         const a = handleAt[pa[c]], b = handleAt[pb[c]];
-        if (!a || !b || a._pid < 0 || b._pid < 0 || !PAIR_RULES.has(a.kind + '|' + b.kind)) continue;
+        if (!a || !b || a._pid < 0 || b._pid < 0) continue;
         const d = (1 - pw[c]) * D;
         if (d > a.circleRadius + b.circleRadius + 1) continue;
         pairContact.depth = Math.max(0, a.circleRadius + b.circleRadius - d);
@@ -515,11 +526,11 @@ export function eachDropPair(fn) {
 
 // ---- Touches: a drop against a body, from the solver's last sub-step ----------------------------------------------
 // (The solver keeps water off shapes by its own pressure: a drop at rest stays about 7 px from a wall beside it, its
-// centre to the wall, and 7 to 9 px above what it lies on, the higher the thinner the water. So a touch reaches past
+// centre to the wall, and 7 to 11 px above what it lies on (11 under a deep pool of acid). So a touch reaches past
 // that, further below a drop than beside it: a drop in a corner by a wall, or under a thing's edge, doesn't touch
 // the thing beside it from as far as a drop lying on a thing touches what it lies on. A body drop's 4.2 px reach,
 // in the solver's terms.)
-const TOUCH_BELOW = 9;        // px: a shape under the drop (its normal within 60° of gravity)
+const TOUCH_BELOW = 11;       // px: a shape under the drop (its normal within 60° of gravity)
 const TOUCH = 7.5;            // px: any other way
 // One a drop and body (the closest of its shapes), within its touch of it. Read by
 // physics/contacts.js: eachContact, contactPoints, touchingAny. Bodies that only sense (sensors) are not shapes to
@@ -611,7 +622,47 @@ const impactFns = [];
 function forgetTouches() {
     touches = 0;
     lastTouch.clear();
+    lastPair.clear();
     hits = 0;
+}
+
+// Two drops of different kinds meeting (acid running into water) are a hit too, as two body drops meeting were: the
+// impact fns mix them (collisions.js, fluids.js mixFluids). With the speeds they have after the step.
+const lastPair = new Map();   // two drops -> the last step they were within reach of each other
+const nearPairs = [];
+let kindsMet = 0;             // how many kinds are in the liquid (pairs of one kind make no hits)
+let kindsFor = -1;            // the version kindsMet was counted for
+function readPairHits() {
+    const count = w.lq_get(2);
+    if (count > 0) {
+        const buf = w.memory.buffer;
+        const pa = new Int32Array(buf, w.lq_ptr(P.pairA), count), pb = new Int32Array(buf, w.lq_ptr(P.pairB), count);
+        const pw = new Float32Array(buf, w.lq_ptr(P.pairW), count);
+        const D = RADIUS * 2;
+        for (let c = 0; c < count; c++) {
+            const a = handleAt[pa[c]], b = handleAt[pb[c]];
+            if (!a || !b || a.kind === b.kind || a._pid < 0 || b._pid < 0) continue;
+            const pair = a._pid < b._pid ? a._pid * PAIR_SPAN + b._pid : b._pid * PAIR_SPAN + a._pid;
+            const last = lastPair.get(pair);
+            nearPairs.push(pair);
+            if (last !== undefined && touchStep - last <= REST_STEPS) continue;
+            const d = (1 - pw[c]) * D;
+            if (d > a.circleRadius + b.circleRadius + 1) { nearPairs.pop(); continue; }
+            const k = hits++;
+            hitA[k] = a;
+            hitB[k] = b;
+            hitVx[k] = a.velocity.x;
+            hitVy[k] = a.velocity.y;
+            const dx = b.position.x - a.position.x, dy = b.position.y - a.position.y, dl = Math.hypot(dx, dy) || 1;
+            hitNx[k] = dx / dl;
+            hitNy[k] = dy / dl;
+            hitX[k] = (a.position.x + b.position.x) / 2;
+            hitY[k] = (a.position.y + b.position.y) / 2;
+        }
+    }
+    for (let k = 0; k < nearPairs.length; k++) lastPair.set(nearPairs[k], touchStep);
+    nearPairs.length = 0;
+    if ((touchStep & 63) === 0) for (const [pair, last] of lastPair) if (touchStep - last > REST_STEPS) lastPair.delete(pair);
 }
 export function onParticleImpact(fn) {
     impactFns.push(fn);
@@ -623,7 +674,7 @@ function fireImpacts() {
     hits = 0;
     for (let k = 0; k < n; k++) {
         const h = hitA[k], body = hitB[k];
-        if (h._pid < 0 || !body._b2) continue;
+        if (h._pid < 0 || (body.isParticle ? body._pid < 0 : !body._b2)) continue;
         const vx = hitVx[k], vy = hitVy[k];
         const bv = body.velocity;
         const dvx = vx - bv.x, dvy = vy - bv.y;

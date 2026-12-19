@@ -7,6 +7,7 @@ import { FLAG, has, kindOf } from '../matter/registry.js';
 import { FLUID_HINTS, FLUID_TYPES } from '../matter/tables.js';
 import { addDrops, allDrops, createDrop, isDrop } from './drops/index.js';
 import { eachContact } from './contacts.js';
+import { eachDropPair } from './drops/particles.js';
 import { acidBite, acidGone, acidMeetsAsh, shareSpent, spendAcid, thinAcid, wholeAreaOf } from './acid.js';
 import { acidMeltsIce, materialOf } from './materials.js';
 import { physicsRandom } from './random.js';
@@ -111,6 +112,7 @@ export function soakStep() {
     if (state.stepCounter % SOAK_EVERY !== 0 || !state.gravityEnabled || !anyCorrosive()) return;
     soaked.clear();
     eachContact(soakPair);
+    eachDropPair(soakPair); // (particle drops lying against each other: not in eachContact)
 }
 
 // The drops that have bitten each thing this pass: a drop bites a thing once a pass, however many of its parts it
