@@ -23,6 +23,9 @@ that liquids behave like liquids, cost less, and can be many more.
   `particle-water` go into `main` after the pulleys work lands, and then main's lab baselines (`dev/lab/`, ignored
   by git, one set per checkout) are retaken with particles: the body-drop ones are kept in
   `dev/lab/bodies-baselines/` here.
+- **Stage 4 under way, on the branch `particle-kinds`** (from `particle-water`): acid, oil and lava are particles
+  (see "Stage 4 results"); tar and molten glass are next. Lab baselines in this worktree are still stage 3's:
+  retake them once stage 4 is done.
 
 ## Why, and what the prototype showed
 
@@ -618,6 +621,36 @@ In this order, each a named change with stage 3's checks:
    spread flatter. The 636 drops of lava in levels make this the kind most likely to change a level.
 4. **Tar:** thickest, and sticky: holding on at a contact becomes the solver's `sticks`.
 5. **Molten glass:** thick, sets into beads and panes by groups in contact.
+
+#### Stage 4 results (2026-12-19, so far)
+
+What the rules needed, beyond water's:
+- Every pair of touching particle drops goes to the rules (eachDropPair), and both pair passes go over them:
+  fluids.js soakStep (acid thinned by water, acid sharing what it ate) and materials.js's touch pass (water spitting
+  on burning oil, lava joining into one body, lava quenched). Two drops of different kinds coming together are a hit
+  (readPairHits), as two body drops meeting were.
+- A touch reaches 11 px below a drop, not 9: a deep pool of acid rests 9 to 11 px over what it lies on.
+- Sand sinks through particle oil, so oil soaked with sand soaks the oil over it as well as under it (fuels.js).
+- The solver's thick drag between a drop and a moving body is shared by their masses: a light body among heavy lava
+  (a bead of molten glass) was thrown out faster each sub-step, and the pool blew apart. Fingerprints unchanged.
+- A particle drop carries its kind's air drag, friction, bounce and density (a lava pebble takes its air from it).
+
+Against body drops, in firelab's scenes of each kind:
+- **Acid:** eats within a tenth or a fifth, mostly a little less; turns water sour 31 times to 39. Rewind now also
+  restores acid drops' strength, melt and slag due.
+- **Oil:** floats; a slick burns as long; water on burning oil spits (30 of 60 drops boil off, 25 before); sand
+  smothers a burning pan sooner (none burning at 10 s, 9 still at 30 s before).
+- **Lava:** pools stay molten, single drops and piles the same; small splashes set sooner.
+
+Named changes, new with stage 4:
+1. A burning slick on a pond boils some of the pond away (76 of 360 drops in oil-slick; none before).
+2. Liquids sort by weight, slowly: oil poured on water stays on top; water poured on oil sinks only a little into it
+   (body drops never sorted).
+3. Lava spreads flatter, so a small splash sets sooner: 24 drops in 10 s, not 20; 30 drops heaped into a pool as
+   bodies and stayed molten, and now set.
+4. Re-solved saved solutions: Quench (acid; then lava: robustness 0.1, was 0.57 at stage 2), Kindling (0.83, was
+   0.6), Short Fuse (2 pieces, 0.27; was 1 piece, 1), Cool It (0.9, was 1), Cut the Rope (1). Short Fuse and Quench
+   are worth playing.
 
 ### Stage 5: the grains (gate). Medium to large.
 
