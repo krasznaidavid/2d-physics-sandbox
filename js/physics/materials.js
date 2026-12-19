@@ -31,6 +31,7 @@ import {
     eatenDue, releaseBurntJoints, reshapeDue, reshapeFromCells, restoreLetGo, scaleBody, shrinkBurning, snapUnderLoad
 } from './burning.js';
 import { eachContact } from './contacts.js';
+import { eachDropPair } from './drops/particles.js';
 import { resetAcid } from './acid.js';
 import { addForce } from './forces.js';
 import { fractureBody } from './fracture.js';
@@ -1874,6 +1875,7 @@ export function stepMaterials() {
         touchFire(a, a.customMeta, MATERIALS[a.customMeta.material], b, b.customMeta, MATERIALS[b.customMeta.material], length, sa, sb);
     }
     eachContact(touchPair);
+    eachDropPair(touchPair); // (particle drops touching each other: water landing on burning oil, say)
     touching = null;
     applyFlows(all);
     if (electric !== null) electric.step(all); // (a current's heat goes through this tick's lighting: docs/electricity.md)

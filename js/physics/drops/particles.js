@@ -32,7 +32,9 @@ if (particlesOn) {
 const KINDS = {
     water: { index: 0, mass: 1, viscous: 0, tensile: false, powder: false },
     // (mass: the kind's density against water's, js/matter/drops.js: acid 0.8 to water's 0.7)
-    acid: { index: 1, mass: 0.8 / 0.7, viscous: 0, tensile: false, powder: false }
+    acid: { index: 1, mass: 0.8 / 0.7, viscous: 0, tensile: false, powder: false },
+    // (oil 0.55: lighter than water, so it floats; a little thick)
+    oil: { index: 2, mass: 0.55 / 0.7, viscous: 0.1, tensile: false, powder: false }
 };
 export const isParticleKind = kind => particlesOn && KINDS[kind] !== undefined;
 

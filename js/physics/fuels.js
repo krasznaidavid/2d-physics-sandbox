@@ -448,8 +448,11 @@ function spreadFromBurning(n) {
                 const o = drops[j];
                 const along = (o.position.x - x) * ux + (o.position.y - y) * uy;
                 const across = Math.abs((o.position.x - x) * uy - (o.position.y - y) * ux);
-                if (!(along > 0.5 * r && along < 2.4 * r && across < r)) return;
-                coverAt[i] = 1;
+                // (Particle oil lets sand sink through it to the bottom: there oil soaked with sand soaks the oil over
+                // it as well, so sand poured in still smothers the pool. A body drop of oil holds sand up, on top.)
+                const reach = b.isParticle ? Math.abs(along) : along;
+                if (!(reach > 0.5 * r && reach < 2.4 * r && across < r)) return;
+                if (along > 0) coverAt[i] = 1;
                 const om = o.customMeta;
                 if (seal && om.fluidKind === 'oil' && om.wet - SEALS > WET && om.wet - SEALS > (meta.wet || 0)) meta.wet = om.wet - SEALS;
             });
