@@ -20,7 +20,7 @@ import {
 import { FLAG, has } from '../matter/registry.js';
 import { BUDGETS } from '../matter/products.js';
 import { WORLD } from '../core/view.js';
-import { bodiesAndDrops, countDrops, createDrop } from './drops/index.js';
+import { addDrops, bodiesAndDrops, countDrops, createDrop } from './drops/index.js';
 import { DT, upward } from './heat.js';
 import { physicsRandom } from './random.js';
 
@@ -469,7 +469,7 @@ function condense(x0, y0, x1, y1, dir) {
         }
     }
     if (fresh.length > 0) {
-        worldAdd(fresh);
+        addDrops(fresh);
         gasStats.drips += fresh.length;
         dripsNow += fresh.length;
     }

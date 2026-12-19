@@ -21,7 +21,7 @@ import { state } from '../core/state.js';
 import { burstSparks, consumeBodies } from '../toys/common.js';
 import { recordPoseSnapshot, wakeBody } from './body-utils.js';
 import { createStrokeRigidBody } from './factories.js';
-import { bodiesAndDrops, createDrop } from './drops/index.js';
+import { addDrops, bodiesAndDrops, createDrop } from './drops/index.js';
 import { addKick } from './forces.js';
 import {
     BREAK_STYLES, attachRough, breakDebris, breakPattern, cells, centroidOf, clipHalf, fractureBody, longAxis, pieceMeta, piecesOf, polyArea, rng
@@ -69,7 +69,7 @@ function roomForRemains() {
 // The bodies made this tick go into the world; faded ash leaves it
 export function flushRemains(consume) {
     if (fresh.length > 0) {
-        worldAdd(fresh.slice());
+        addDrops(fresh.slice());
         fresh.length = 0;
     }
     if (faded.length > 0) {
@@ -700,7 +700,7 @@ export function crumbleChar(b, at, { count = 0, kick: push = 1, quiet = false, b
     // (a ghost log is one big ember where there would have been several: it throws as few cinders as a small one)
     if (crumbs > 0) gritFrom(b, spots, crumbs, push >= 1 ? at : null, hot, made, meta.ghost ? EMBER_CINDERS : CINDERS_MOST, lasts);
     consumeBodies([b], true);
-    if (made.length > 0) worldAdd(made);
+    if (made.length > 0) addDrops(made);
     const size = Math.max(b.bounds.max.x - b.bounds.min.x, b.bounds.max.y - b.bounds.min.y);
     breakDebris(EMBER, at, meta.ghost ? GHOST_DUST : MATERIALS[EMBER].color, null, Math.min(1.4, 0.4 + size / 90) * (quiet ? 0.35 : 1));
     playFxNote(hot >= mat.ignite ? 'E3' : 'B3', quiet ? 0.12 : 0.3, 70);

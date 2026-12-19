@@ -20,6 +20,7 @@ import { TAU, burstSparks } from '../common.js';
 import { markWellStart } from './core.js';
 import { makeChunk, makeDrop } from './matter.js';
 import { horizonOf } from './size.js';
+import { addDrops } from '../../physics/drops/index.js';
 
 const SPIT_STEPS = 90; // steps a hole pushes after spitting: a second and a half
 const SPIT_MAX_CHUNKS = 40; // solid pieces in one spit at most
@@ -284,7 +285,7 @@ export function spitOut(well) {
         if (!thing.drop) Body.setAngularVelocity(body, (rand() - 0.5) * 0.2);
         bodies.push(body);
     });
-    if (bodies.length > 0) worldAdd(bodies);
+    if (bodies.length > 0) addDrops(bodies);
     burstSparks(well.x, well.y, 26, ['#ffffff', '#a5f3fc', '#c4b5fd'], 6);
     playFxNote('C2', 0.6, 120);
     return bodies.length;

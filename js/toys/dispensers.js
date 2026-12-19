@@ -15,7 +15,7 @@ import { createPrimitiveShape } from '../physics/factories.js';
 import { FLUID_TYPES } from '../physics/fluids.js';
 import { physicsRandom } from '../physics/random.js';
 import { makeDrop } from './holes/matter.js';
-import { countDrops } from '../physics/drops/index.js';
+import { addDrops, countDrops } from '../physics/drops/index.js';
 
 export const DISPENSER_W = 40; // the tank, along the way it pours...
 export const DISPENSER_H = 46; // ...and across
@@ -172,7 +172,7 @@ export function applyDispensers(all) {
         }
         if (d.remaining <= 0) d.carry = 0;
     }
-    if (spawned) worldAdd(spawned);
+    if (spawned) addDrops(spawned);
 }
 
 function spawnDrop(b, d) {

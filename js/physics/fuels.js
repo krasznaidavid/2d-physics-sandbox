@@ -39,7 +39,7 @@ import { bodyTime, wakeBody } from './body-utils.js';
 import { leaveAsh, setCinderMaker, setMelter } from './burning.js';
 import { centroidOf } from './fracture.js';
 import { checkMixFunctions } from './fluids.js';
-import { createDrop } from './drops/index.js';
+import { addDrops, createDrop } from './drops/index.js';
 import { addDrag, addForce } from './forces.js';
 import { burnsInCells, burningCellsAlong, fuelLeftPx, surfaceHeat } from './grid.js';
 import { DT, boxGap, lastFireCells, upward } from './heat.js';
@@ -422,7 +422,7 @@ function step(all, tick, upNow) {
 
 function flushFresh() {
     if (fresh.length === 0) return;
-    worldAdd(fresh.slice());
+    addDrops(fresh.slice());
     fresh.length = 0;
 }
 

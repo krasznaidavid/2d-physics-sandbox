@@ -17,7 +17,7 @@ import { state } from '../core/state.js';
 import { eatenDue, reshapeFromCells, scaleBody } from './burning.js';
 import { gridable, meltAt } from './grid.js';
 import { MATERIALS, takeAway } from './materials.js';
-import { createDrop } from './drops/index.js';
+import { addDrops, createDrop } from './drops/index.js';
 import { ACID_EATS } from '../matter/tables.js';
 import { retryOf, rewindGroup } from '../matter/state.js';
 import { BUDGETS, PRODUCTS } from '../matter/products.js';
@@ -264,7 +264,7 @@ export function flushAcid() {
     });
     bitten.clear();
     if (bubbling.length > 0) liftSlag();
-    if (fresh.length > 0) worldAdd(fresh);
+    if (fresh.length > 0) addDrops(fresh);
 }
 
 // b is eaten through (fluids.js processDissolves): the last of it goes to fumes (or hydrogen) and slag, across
