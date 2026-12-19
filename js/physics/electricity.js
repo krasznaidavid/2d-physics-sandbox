@@ -22,6 +22,7 @@ import { applyMaterial, fixedLinks, setElectricHooks, takeAway } from './materia
 import { heatStoreOf, thicknessOf } from './heat.js';
 import { sparkBurst } from './sparks.js';
 import { bodiesAndDrops, isDrop } from './drops/index.js';
+import { eachDropPair } from './drops/particles.js';
 
 // ---- Numbers ----------------------------------------------------------------------------------------------------
 const R_CONTACT = 0.1; // the resistance where two things touch, against a compact piece of metal's 1
@@ -688,6 +689,7 @@ export function stepElectricity(all) {
     edgeKeys.clear();
     // Branches: contacts, joints, fixed pairs
     eachContact(visitContact);
+    eachDropPair(visitContact);
     for (const c of Composite.allConstraints(world)) {
         if (c.customMeta && c.customMeta.generator) continue; // (a generator: its own branch, below)
         const a = c.bodyA;

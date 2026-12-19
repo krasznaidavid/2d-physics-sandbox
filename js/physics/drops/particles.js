@@ -32,7 +32,7 @@ const MAX_DROPS = 20000;
 const BODY_IN = 11;
 const MAX_BODIES = 2048;
 // lq_ptr's arrays
-const P = { x: 0, y: 1, vx: 2, vy: 3, kind: 4, bodyIn: 9, impulse: 10, id: 14, touchDrop: 15, touchBody: 16, touchNx: 17, touchNy: 18, touchW: 19 };
+const P = { x: 0, y: 1, vx: 2, vy: 3, kind: 4, bodyIn: 9, impulse: 10, id: 14, touchDrop: 15, touchBody: 16, touchNx: 17, touchNy: 18, touchW: 19, pairA: 20, pairB: 21, pairW: 22 };
 
 let w = null;                 // the solver's exports, made on the first particle drop
 let buffer = null, X, Y, VX, VY, ID, IMP, IN;
@@ -86,24 +86,144 @@ export function makeParticle(x, y, kind, r, meta) {
     return h;
 }
 
-// worldAdd's part: handles into the solver (a full solver turns the rest away: they are used up at once)
+// ---- Coming in: a drop waits for room -------------------------------------------------------------------------------
+// The brush and the levels' pours put drops much closer together than water at rest (a stroke drawn over itself, five
+// deep). Body drops were pushed apart gently; the solver's pressure throws such a crowd apart hard. So a drop that would
+// start closer than GAP to another waits where it was put (WAITING: in the world and drawn, not yet in the liquid), and
+// each step lets in those that have room by then, in the order they came: the brush's water builds up at the brush and
+// runs off as the water ahead of it moves away, and none is lost.
+const WAITING = -2;
+const GAP = 6;                // px between centres (water at rest: 7.8)
+const waiting = [];
+const cells = new Map();
+const cellKey = (x, y) => Math.floor(x / GAP) * 65536 + Math.floor(y / GAP);
+function fillCells() {
+    cells.clear();
+    const n = w.lq_get(0);
+    for (let i = 0; i < n; i++) markCell(X[i], Y[i]);
+}
+function markCell(x, y) {
+    const k = cellKey(x, y);
+    const list = cells.get(k);
+    if (list) list.push(x, y);
+    else cells.set(k, [x, y]);
+}
+function crowded(x, y) {
+    const cx = Math.floor(x / GAP), cy = Math.floor(y / GAP);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+        const list = cells.get((cx + i) * 65536 + cy + j);
+        if (!list) continue;
+        for (let k = 0; k < list.length; k += 2) {
+            const dx = list[k] - x, dy = list[k + 1] - y;
+            if (dx * dx + dy * dy < GAP * GAP) return true;
+        }
+    }
+    return false;
+}
+// A drop put down inside a body (a pour across a wire): out to the nearest edge of the part it is in, as Box2D would
+// push a body drop out. (Inside a shape the solver has no side it came from, and throws it out hard.)
+const OUT = 0.5;              // px outside the edge
+function pushOut(h) {
+    const pos = h.position;
+    const bodies = b2.bodies;
+    for (let pass = 0; pass < 2; pass++) {
+        let moved = false;
+        for (let i = 0; i < bodies.length; i++) {
+            const body = bodies[i];
+            const bb = body.bounds;
+            if (body.isSensor || pos.x < bb.min.x || pos.x > bb.max.x || pos.y < bb.min.y || pos.y > bb.max.y) continue;
+            const parts = body.parts;
+            for (let p = parts.length > 1 ? 1 : 0; p < parts.length; p++) {
+                const part = parts[p];
+                if (part.circleRadius > 0) {
+                    const dx = pos.x - part.position.x, dy = pos.y - part.position.y, d = Math.hypot(dx, dy);
+                    if (d >= part.circleRadius) continue;
+                    const ux = d > 1e-6 ? dx / d : 0, uy = d > 1e-6 ? dy / d : -1;
+                    pos.x = part.position.x + ux * (part.circleRadius + OUT);
+                    pos.y = part.position.y + uy * (part.circleRadius + OUT);
+                    moved = true;
+                    continue;
+                }
+                const vs = part.vertices;
+                let cx = 0, cy = 0;
+                for (const v of vs) { cx += v.x; cy += v.y; }
+                cx /= vs.length; cy /= vs.length;
+                let best = -Infinity, bx = 0, by = 0;
+                for (let k = 0; k < vs.length; k++) {
+                    const a = vs[k], b = vs[(k + 1) % vs.length];
+                    let nx = b.y - a.y, ny = a.x - b.x;
+                    const len = Math.hypot(nx, ny);
+                    if (len < 1e-9) continue;
+                    nx /= len; ny /= len;
+                    if ((a.x - cx) * nx + (a.y - cy) * ny < 0) { nx = -nx; ny = -ny; }
+                    const sep = (pos.x - a.x) * nx + (pos.y - a.y) * ny;
+                    if (sep > best) { best = sep; bx = nx; by = ny; }
+                }
+                if (best >= 0) continue;
+                pos.x += bx * (OUT - best);
+                pos.y += by * (OUT - best);
+                moved = true;
+            }
+        }
+        if (!moved) break;
+    }
+}
+
+// Into the liquid now (false: the solver is full, and the drop is used up)
+function enter(h) {
+    pushOut(h);
+    const id = w.lq_add(h.position.x, h.position.y, h.velocity.x, h.velocity.y, KINDS[h.kind].index);
+    if (id < 0) return false;
+    h._pid = id;
+    h._i = w.lq_get(0) - 1;
+    byId.set(id, h);
+    views();
+    markCell(h.position.x, h.position.y);
+    return true;
+}
+
+// worldAdd's part: handles into the liquid, or to wait for room
 export function addParticles(list) {
     if (!w) start();
     views();
+    fillCells();
     for (const h of list) {
-        if (h._pid >= 0) continue;
-        const k = KINDS[h.kind];
-        const id = w.lq_add(h.position.x, h.position.y, h.velocity.x, h.velocity.y, k.index);
-        if (id < 0) {
+        if (h._pid !== -1) continue;
+        h.customMeta.consumed = false;
+        if (waiting.length > 0 || crowded(h.position.x, h.position.y)) {
+            h._pid = WAITING;
+            waiting.push(h);
+        } else if (!enter(h)) {
             h.customMeta.consumed = true;
             continue;
         }
-        h._pid = id;
-        h._i = w.lq_get(0) - 1;
-        h.customMeta.consumed = false;
-        byId.set(id, h);
         handles.push(h);
     }
+    version++;
+}
+
+// Each step, before the liquid's: the waiting drops that have room now go in
+function letIn() {
+    fillCells();
+    let k = 0;
+    for (let j = 0; j < waiting.length; j++) {
+        const h = waiting[j];
+        if (h._pid !== WAITING) continue;
+        if (crowded(h.position.x, h.position.y)) waiting[k++] = h;
+        else {
+            h._pid = -1;
+            if (!enter(h)) {
+                h.customMeta.consumed = true;
+                h.customMeta.wasConsumed = true;
+                dropHandle(h);
+            }
+        }
+    }
+    waiting.length = k;
+}
+function dropHandle(h) {
+    const at = handles.indexOf(h);
+    if (at >= 0) handles.splice(at, 1);
     version++;
 }
 
@@ -113,6 +233,14 @@ export function removeParticles(list) {
     views();
     let gone = 0;
     for (const h of list) {
+        if (h._pid === WAITING) {
+            const at = waiting.indexOf(h);
+            if (at >= 0) waiting.splice(at, 1);
+            h._pid = -1;
+            h._i = -1;
+            gone++;
+            continue;
+        }
         if (h._pid < 0) continue;
         const i = h._i;
         const n = w.lq_get(0);
@@ -130,7 +258,7 @@ export function removeParticles(list) {
     }
     if (gone > 0) {
         let k = 0;
-        for (let i = 0; i < handles.length; i++) if (handles[i]._pid >= 0) handles[k++] = handles[i];
+        for (let i = 0; i < handles.length; i++) if (handles[i]._pid !== -1) handles[k++] = handles[i];
         handles.length = k;
         version++;
     }
@@ -141,6 +269,7 @@ export function clearParticles() {
     w.lq_clear();
     for (const h of handles) { h._pid = -1; h._i = -1; }
     handles.length = 0;
+    waiting.length = 0;
     byId.clear();
     version++;
 }
@@ -262,6 +391,7 @@ export function stepParticles(engine) {
         passShapes();
     }
     views();
+    if (waiting.length > 0) letIn();
     passBodies();
     passPushes();
     w.lq_step(1);
@@ -287,6 +417,7 @@ export function stepParticles(engine) {
     const seen = ++stamp;
     for (let i = 0; i < n; i++) {
         const h = byId.get(ID[i]);
+        handleAt[i] = h;
         if (!h) continue;
         h._i = i;
         h._seen = seen;
@@ -301,11 +432,11 @@ export function stepParticles(engine) {
         const r = h.circleRadius, b = h.bounds;
         b.min.x = pos.x - r; b.min.y = pos.y - r; b.max.x = pos.x + r; b.max.y = pos.y + r;
     }
-    if (n < handles.length) {
+    if (n < handles.length - waiting.length) {
         let k = 0;
         for (let j = 0; j < handles.length; j++) {
             const h = handles[j];
-            if (h._seen === seen) handles[k++] = h;
+            if (h._seen === seen || h._pid === WAITING) handles[k++] = h;
             else {
                 byId.delete(h._pid);
                 h._pid = -1;
@@ -319,9 +450,37 @@ export function stepParticles(engine) {
     }
 }
 let stamp = 0;
+const handleAt = [];          // the drop at each index of the solver's arrays after the last step
+
+// ---- Drop against drop ---------------------------------------------------------------------------------------------
+// fn(a, b, contact) for each two drops touching after the last step (their drawn circles within a px of meeting), of
+// kinds that have a rule together: water with water, which carries a current (physics/electricity.js). Not part of
+// eachContact: a pool has thousands of these, and only those rules ask for them.
+const PAIR_RULES = new Set(['water|water']);
+const pairContact = { sensor: false, depth: 0, point: null, entry: null, particle: -1 };
+export function eachDropPair(fn) {
+    if (!w || handles.length === 0) return;
+    const count = w.lq_get(2);
+    if (count === 0) return;
+    const buf = w.memory.buffer;
+    const pa = new Int32Array(buf, w.lq_ptr(P.pairA), count), pb = new Int32Array(buf, w.lq_ptr(P.pairB), count);
+    const pw = new Float32Array(buf, w.lq_ptr(P.pairW), count);
+    const D = RADIUS * 2;
+    for (let c = 0; c < count; c++) {
+        const a = handleAt[pa[c]], b = handleAt[pb[c]];
+        if (!a || !b || a._pid < 0 || b._pid < 0 || !PAIR_RULES.has(a.kind + '|' + b.kind)) continue;
+        const d = (1 - pw[c]) * D;
+        if (d > a.circleRadius + b.circleRadius + 1) continue;
+        pairContact.depth = Math.max(0, a.circleRadius + b.circleRadius - d);
+        fn(a, b, pairContact);
+    }
+}
 
 // ---- Touches: a drop against a body, from the solver's last sub-step ----------------------------------------------
-// One a drop and body (the closest of its shapes), only where the drop's drawn circle reaches the body. Read by
+// (A drop at rest stays about 7 px from a wall, its centre to the wall: the solver keeps water off shapes by its own
+// pressure. So a touch reaches a little past that, or water at rest would not touch what it lies on.)
+const TOUCH = 8.5;
+// One a drop and body (the closest of its shapes), within TOUCH of it. Read by
 // physics/contacts.js: eachContact, contactPoints, touchingAny. Bodies that only sense (sensors) are not shapes to
 // the liquid, so they see no particle drops yet.
 const touchA = [], touchB = [], touchDepth = [], touchX = [], touchY = [];
@@ -343,7 +502,7 @@ function readTouches() {
         const h = byId.get(ID[di[c]]);
         if (!h) continue;
         const d = (1 - cw[c]) * D;           // the drop's centre to the shape
-        if (d > h.circleRadius + 1) continue;
+        if (d > TOUCH) continue;
         const key = h._pid * MAX_BODIES + slot;
         const was = nearest.get(key);
         if (was !== undefined) {

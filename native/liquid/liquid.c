@@ -992,6 +992,9 @@ u32 lq_ptr(i32 which) {
         case 17: return (u32)bnx;     // the normal from the drop into the shape,
         case 18: return (u32)bny;
         case 19: return (u32)bw;      // and how close (1 touching at the centre, 0 at a diameter)
+        case 20: return (u32)ca;      // the last sub-step's drop pairs: one drop's index,
+        case 21: return (u32)cb;      // the other's,
+        case 22: return (u32)cw;      // and how close (1 at the same place, 0 a diameter apart)
         default: return 0;
     }
 }
