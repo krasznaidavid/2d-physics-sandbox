@@ -36,7 +36,7 @@ const LEVEL_TOOL_DEFAULTS = {
     car: carDefaults('buggy'), sprayShape: 'mixed', chainAnchor: false, motorEnabled: false, motorElectric: false, pinGenerator: false, magnetElectric: false, lampFixed: true,
     motorSpeed: 3, thrusterAuto: true, thrustPower: 1, jointType: 'rod', breakableJoint: false, jellyFirmness: 'classic',
     magnetStrength: 1, magnetFixed: true, batteryStrength: 1, batteryFixed: true, fanPower: 1, fanFixed: true,
-    ...PLAIN_DISPENSER_SETTINGS, dispenserFixed: true, pulleyWheels: true, pulleyWheelR: WHEEL_R, pulleyBreakable: false, pulleyLoad: BREAK_LOAD, pulleyWood: false,
+    ...PLAIN_DISPENSER_SETTINGS, dispenserFixed: true, pulleyWheels: true, pulleyWheelR: WHEEL_R, pulleyBreakable: false, pulleyLoad: BREAK_LOAD, pulleyWood: false, pulleyMetal: false,
     gravityDir: 'down'
 };
 let sandboxToolSettings = null;

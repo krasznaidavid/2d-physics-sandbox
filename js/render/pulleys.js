@@ -4,12 +4,17 @@
 // wheel has turned is worked out from the rope each time it is drawn (physics/pulley-joints.js wheelTurn). A rope that
 // snapped (the laser, a blast, its own pull, fire) leaves two ends that fall away and fade (drawSnappedRopes). A wooden
 // rope is brown and twisted; where it burns it is charred and glows, and its flames are the game's own (render/fire.js
-// lays the burning stretch in as a thin piece of wood: ropeFlames).
+// lays the burning stretch in as a thin piece of wood: ropeFlames). A metal cable is thinner and grey, glows as hot steel
+// does as a current heats it, and has the pale dashes of a live wire crawling along it while it carries one.
 import { ctx } from '../core/canvas.js';
 import { engine } from '../core/engine.js';
+import { lowGraphics } from '../core/settings.js';
+import { FULL_AMPS, cableAmps } from '../physics/electricity.js';
 import { pulleyPath, pulleysInWorld, snappedRopes, wheelTurn } from '../physics/pulley-joints.js';
 import { ropePath } from '../physics/pulleys.js';
+import { METAL, cableHeatOf } from '../physics/rope-cable.js';
 import { WOOD, ropeFireOf } from '../physics/rope-fire.js';
+import { metalGlow } from './materials.js';
 
 const TAU = Math.PI * 2;
 const ROPE = '#e7d9b0';
@@ -18,6 +23,9 @@ const ROPE_EDGE = 'rgba(41,37,36,0.85)';
 const WOOD_ROPE = '#b7793a'; // (a wooden rope: brown, twisted)
 const WOOD_TWIST = '#6b3f17';
 const CHAR = '#1c1917'; // (where it burns: charred, glowing)
+const METAL_ROPE = '#a8b3c1'; // (a cable: grey, thinner, a bright line along it)
+const METAL_SHINE = 'rgba(241,245,249,0.55)';
+const LIVE_AMPS = 0.002; // a cable carrying less than this is drawn dead (render/workshop.js's LIVE for bodies)
 const SPOKES = 5;
 const SNAP_MS = 1000; // a snapped rope's ends fade out over this...
 const SWING_MS = 450; // ...and swing from the way they ran to hanging down over this
@@ -120,14 +128,16 @@ export function drawPulleyRope(c, meta) {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     tracePath(path, sag);
-    ctx.strokeStyle = ROPE_EDGE;
-    ctx.lineWidth = 4;
-    ctx.stroke();
     const isWood = meta.ropeKind === WOOD;
-    const cord = meta.color || (meta.breakLoad ? BREAKABLE_ROPE : isWood ? WOOD_ROPE : ROPE);
-    ctx.strokeStyle = cord;
-    ctx.lineWidth = isWood ? 2.6 : 2.2;
+    const isMetal = meta.ropeKind === METAL;
+    ctx.strokeStyle = ROPE_EDGE;
+    ctx.lineWidth = isMetal ? 3 : 4;
     ctx.stroke();
+    const cord = meta.color || (meta.breakLoad ? BREAKABLE_ROPE : isWood ? WOOD_ROPE : isMetal ? METAL_ROPE : ROPE);
+    ctx.strokeStyle = cord;
+    ctx.lineWidth = isWood ? 2.6 : isMetal ? 1.6 : 2.2;
+    ctx.stroke();
+    if (isMetal) drawCable(c, cableHeatOf(c));
     if (isWood) {
         // (twisted: short dark strokes across the cord)
         ctx.setLineDash([1.6, 2.4]);
@@ -152,6 +162,42 @@ export function drawPulleyRope(c, meta) {
         ctx.stroke();
     }
     ctx.restore();
+}
+
+// ---- A cable: its shine, its glow, its current -----------------------------------------------------------------
+
+// Over the cable's path (still the current path): a bright line along it, the glow of hot steel by its heat, and,
+// while a current runs along it, pale dashes crawling the way render/workshop.js draws them on live bodies
+function drawCable(c, heat) {
+    ctx.strokeStyle = METAL_SHINE;
+    ctx.lineWidth = 0.6;
+    ctx.stroke();
+    const glow = metalGlow(heat);
+    if (glow) {
+        ctx.strokeStyle = glow;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+        if (!lowGraphics()) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.strokeStyle = metalGlow(heat, 0.35);
+            ctx.lineWidth = 6;
+            ctx.stroke();
+            ctx.restore();
+        }
+    }
+    const amps = cableAmps(c);
+    if (amps > LIVE_AMPS) {
+        const share = Math.min(1, amps / FULL_AMPS);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.setLineDash([4, 9]);
+        ctx.lineDashOffset = -performance.now() / 22;
+        ctx.strokeStyle = `rgba(254,240,138,${(0.3 + 0.6 * share).toFixed(3)})`;
+        ctx.lineWidth = 1.2 + share;
+        ctx.stroke();
+        ctx.restore();
+    }
 }
 
 // ---- A burning wooden rope ------------------------------------------------------------------------------------
@@ -394,11 +440,11 @@ export function drawSnappedRopes() {
             ctx.lineWidth = 4;
             ctx.stroke();
             ctx.strokeStyle = snap.burnt ? CHAR : snap.color || ROPE;
-            ctx.lineWidth = 2.2;
+            ctx.lineWidth = snap.melted ? 1.6 : 2.2;
             ctx.stroke();
-            if (snap.burnt) {
-                // (burnt through: the ends glow as they fall, and go out)
-                ctx.strokeStyle = `rgba(249,115,22,${(0.6 * (1 - e)).toFixed(3)})`;
+            if (snap.burnt || snap.melted) {
+                // (burnt or melted through: the ends glow as they fall, and go out)
+                ctx.strokeStyle = snap.melted ? `rgba(253,186,116,${(0.7 * (1 - e)).toFixed(3)})` : `rgba(249,115,22,${(0.6 * (1 - e)).toFixed(3)})`;
                 ctx.lineWidth = 1.2;
                 ctx.stroke();
             }

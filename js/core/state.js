@@ -116,6 +116,7 @@ export const state = {
     pulleyBreakable: false, // whether the Pulley tool's ropes are Breakable...
     pulleyLoad: 20, // ...and the pull they snap over (physics/pulley-joints.js BREAK_LOAD_MIN to BREAK_LOAD_MAX)
     pulleyWood: false, // whether the Pulley tool's ropes are wood (they burn: physics/rope-fire.js) or plain
+    pulleyMetal: false, // whether they are metal cables (they carry a current: physics/rope-cable.js); over pulleyWood
     pulleyDrag: null, // the Pulley tool's press and drag, while the pointer is down (tools/pulley.js)
     magnetStrength: 1,
     batteryStrength: 1,

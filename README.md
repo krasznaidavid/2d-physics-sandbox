@@ -106,8 +106,10 @@ campaign's levels (see Editing the campaign's levels). There is no build step. T
   Breakable rope's own pull), `js/physics/joint-bodies.js` names every body a joint holds (a rope's ends and wheels),
   and `js/render/pulleys.js` draws ropes and wheels, and a snapped rope's ends falling away. A wooden rope's fire is
   `js/physics/rope-fire.js` (it catches from the heat the materials tick gathers, burns along and parts; its state is on
-  the joint), drawn charred by `js/render/pulleys.js` and in the flames of `js/render/fire.js`. `js/dev/pulleylab.js` is
-  its lab, against `dev/lab/pulleybaseline.json`.
+  the joint), drawn charred by `js/render/pulleys.js` and in the flames of `js/render/fire.js`. A metal rope, a cable, is
+  `js/physics/rope-cable.js` (it conducts by its kind's `conducts`, heats and melts as a 3 px wire; `js/physics/electricity.js`
+  makes it a branch between its ties). `js/dev/pulleylab.js` is its lab, against `dev/lab/pulleybaseline.json`; the
+  cables' scenes are in `js/dev/eleclab.js`.
 - `js/terrain/`: terrain shapes (`generate.js`: seeded hills, dunes, roads, lake basins, mountains and
   volcanoes, cliffs and ravines, stunt parks, drawn ground, the dips that hold ponds, snow and rubber strips,
   tunnels and where props and a bridge go), surfaces (`surfaces.js`) and turning a plan into ground strokes,
@@ -208,9 +210,10 @@ it, and the lists are made from that:
   writes it as it is. `load: 'carried'` for what a loaded body must take from the save.
 - `fingerprint: true` only for what the fire lab's fingerprint has always held (its baselines would move).
 
-State on a joint (a wooden rope's fire, in its `customMeta`) is declared the same way with `where: 'joint'`: its own
-Rewind and Retry group (`rope`), kept by the joint's module (`js/physics/rope-fire.js`, from the materials snapshot),
-and never in a body's lists. A save writes it as it is, so a rope saved half burnt loads burning.
+State on a joint (a wooden rope's fire, a cable's heat, in its `customMeta`) is declared the same way with
+`where: 'joint'`: its own Rewind and Retry group (`rope`), kept by the joint's module (`js/physics/rope-fire.js`, from
+the materials snapshot, for every rope with fire or heat on it), and never in a body's lists. A save writes it as it is,
+so a rope saved half burnt loads burning and a hot cable loads hot.
 
 A piece of state that is more than a copy (a set a module keeps, a size to scale back to, a shape) is `'hook'`:
 its group's module keeps it with its own code, and the declaration says so. A cell plane is declared in
@@ -519,6 +522,16 @@ since the world is wide; "Play upright anyway" carries on. The menus work either
   ends fall away charred. Its fire heats what it is tied to when it reaches a tie, and what its burning stretch runs
   through. Water doesn't put it out (drops pass through a rope). A plain rope never burns. Rewind and Retry bring a
   burnt rope back as it was; a save keeps its fire.
+  A **Metal** rope, a cable (the panel's switch; thinner and grey, wood or metal but not both), carries a current
+  between the two things it is tied to, as a 3 px wire of its length would: tie one end to a battery's end (not its
+  middle) and the other to a lamp, a wire or anything metal, and close the circuit back to the battery's other end.
+  The wheels it runs over are not on the way, and an end tied to empty space joins nothing. Pale dashes crawl along it
+  while a current runs, and it glows as hot metal does: the current heats it, and past 1,000 °C it melts through in the
+  middle with sparks and a snap, which opens the circuit and lets its load fall. On a strength-1 battery a cable of
+  140 px lights a lamp a quarter and warms to about 540 °C; a short through cables (no lamp) melts them in about two thirds of a
+  second at strength 2. A cable can light a lamp to about half at most before it melts. Fire, lava and the blowtorch
+  leave a cable alone, and plain and wooden ropes never conduct. Cutting or snapping a cable breaks its circuit; Rewind
+  and Retry bring back one that melted.
 - **Lamp**: click to place a bulb (under More tools; fixed or loose). Wire it into a circuit, from one end of a battery
   through the bulb and back to the other end (through metal, water or other lamps), and it lights: more power, more
   light. The magnet's panel has an **Electric** toggle (an electromagnet: it pulls only while a current runs through
@@ -536,8 +549,9 @@ since the world is wide; "Play upright anyway" carries on. The menus work either
   through, and a thin wire most: on a strength-1 battery a short thin wire glows and melts through in a couple of
   seconds with a snap and sparks (opening the circuit), a long thin one glows orange, a thick one only warms. Its panel
   sets the strength (more volts: everything hotter) and whether it is fixed; a loose one can be carried, knocked and
-  dropped like anything else. Wires touching, pinned or welded together, and fixed wires drawn onto each other, all
-  carry it. What it heats lights paper, melts things and sets off TNT as heat from anything else would.
+  dropped like anything else. Wires touching, pinned or welded together, fixed wires drawn onto each other, and a
+  Pulley's metal cable between the things it is tied to, all carry it. What it heats lights paper, melts things and
+  sets off TNT as heat from anything else would.
 - **Fan**: drag to place one blowing the way of the drag. The wind pushes things by their size, not their weight,
   so paper, balloons, drops and sand fly; it blows smoke and steam along, and a loose fan is pushed back, so one on
   a car or a raft drives it. Its panel sets the power and whether it is fixed.
@@ -882,8 +896,8 @@ on the way down.
 
 ## Challenges
 
-Play (on the main menu) has one hundred and nineteen puzzles: get the golden ball into the goal with a limited number of
-pieces. They come in twenty-four packs of five (the last has four so far); stars open the later packs (5, 12, 20, 30, 36, 44, 52 and 60 stars in
+Play (on the main menu) has one hundred and twenty puzzles: get the golden ball into the goal with a limited number of
+pieces. They come in twenty-four packs of five; stars open the later packs (5, 12, 20, 30, 36, 44, 52 and 60 stars in
 total, then 8 more for each pack after that, up to 180 for the last; a pack that was already open stays open when a new pack goes in before it, as Live Wires did for Heavy Lifting: `MOVED_PACKS` in `js/challenges/packs.js`). Event Horizon is about black holes biting things apart; Material World gives each level one material to
 use (wood burns, metal sinks, glass breaks, rubber bounces, ice melts), and Chain Reactions sets one material off
 with another: heat carried by metal, coal fires, acid let out of glass, TNT chains and balloons. Contraptions
@@ -930,8 +944,9 @@ The packs after those each build on one more part of the game:
   rope can lift it, pour lava on a wooden rope's tie so the drawbridge it holds falls, and fill a bucket with
   just enough sand to lift a cage on a rope you thread yourself.
 - **Live Wires**: electricity. Close a circuit with a battery so a thin wire melts under the ball, set a wooden
-  gate alight with a bolt from the sky, pour water to carry a battery's current the last stretch, and power an
-  electromagnet that lifts a plug out of the ball's way.
+  gate alight with a bolt from the sky, pour water to carry a battery's current the last stretch, power an
+  electromagnet that lifts a plug out of the ball's way, and run a metal cable over a wheel from a battery to a far
+  rail.
 
 A level shows nothing but the tools it allows, plus Go (gravity), Restart and Pause in the top-right corner.
 
@@ -987,7 +1002,7 @@ toolbar's Shape button), the liquid's flow (how much pours at a time) and how mu
 the pointer shows the drops left while the player pours), what the player's pieces are made of and what the liquid tool pours, which way gravity points, what the player's black holes
 (kind, strength, spin, behaviours), hole gun and dispenser (what it pours, drop size, rate and tank; the level's brief
 names it for the player) are like, whether the player's Pulley tool may place wheels (and how big) or only thread
-ropes over the level's own wheels, whether the player's ropes are Breakable (and at what pull they snap) and Wooden, and what
+ropes over the level's own wheels, whether the player's ropes are Breakable (and at what pull they snap) and Wooden or Metal cables, and what
 the black holes must eat: at least or no more
 than so many crates' worth (of anything, or of one food), never a bite of something, or nothing at all until
 they have evaporated. The level is frozen while you build it: **Test** saves it and plays it under the challenge rules, with
@@ -997,8 +1012,8 @@ what is missing.
 
 Wheels and ropes placed with the Pulley tool in the editor are the level's: in play the eraser and the player's
 tools leave them, and the player threads ropes over them. The laser and blasts snap the level's ropes as they snap
-its rods, and Retry brings them back; a rope you make Breakable or Wooden in the editor (the Pulley panel) is so in
-the level, and Retry brings a burnt one back whole. While a level is laid out, a rope whose things Select moves, turns or scales is measured again, so it
+its rods, and Retry brings them back; a rope you make Breakable, Wooden or Metal in the editor (the Pulley panel) is so
+in the level, and Retry brings a burnt or melted one back whole. While a level is laid out, a rope whose things Select moves, turns or scales is measured again, so it
 stays taut.
 
 Every change is saved in the browser as you go (`gravity_sketch_levels_v1`); a new level is saved from its first

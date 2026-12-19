@@ -330,8 +330,22 @@ export function initUiBindings() {
     document.getElementById('pulleyBreakableToggle').addEventListener('change', e => {
         state.pulleyBreakable = e.target.checked;
     });
-    document.getElementById('pulleyWoodToggle').addEventListener('change', e => {
+    // (a rope is wood or metal, not both: turning one on turns the other off)
+    const pulleyWoodToggle = document.getElementById('pulleyWoodToggle');
+    const pulleyMetalToggle = document.getElementById('pulleyMetalToggle');
+    pulleyWoodToggle.addEventListener('change', e => {
         state.pulleyWood = e.target.checked;
+        if (state.pulleyWood && state.pulleyMetal) {
+            state.pulleyMetal = false;
+            pulleyMetalToggle.checked = false;
+        }
+    });
+    pulleyMetalToggle.addEventListener('change', e => {
+        state.pulleyMetal = e.target.checked;
+        if (state.pulleyMetal && state.pulleyWood) {
+            state.pulleyWood = false;
+            pulleyWoodToggle.checked = false;
+        }
     });
     document.getElementById('pulleyLoadSlider').addEventListener('input', e => {
         state.pulleyLoad = parseInt(e.target.value, 10);

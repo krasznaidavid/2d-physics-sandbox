@@ -269,6 +269,9 @@ function settingsHtml(game) {
                     <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
                         <input type="checkbox" data-pulley-wood class="accent-amber-600">The player's ropes are wood (they burn)
                     </label>
+                    <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                        <input type="checkbox" data-pulley-metal class="accent-slate-400">The player's ropes are metal cables (they conduct)
+                    </label>
                     <span data-pulley-help class="text-[10px] leading-snug text-zinc-500"></span>
                 </div>
                 <div data-gun-section class="flex flex-col gap-1.5">
@@ -635,12 +638,14 @@ export const editorScreen = {
             showLiquid();
             // The Pulley tool: wheels allowed (left out: they are) or ropes only over the level's own wheels, the
             // wheels' size (left out at the tool's own 16 px), and whether the player's ropes are Breakable (left out:
-            // they aren't) with their load (left out at the tool's own 20), and whether they are wood (left out: plain)
+            // they aren't) with their load (left out at the tool's own 20), and whether they are wood or metal (left out:
+            // plain; one or the other)
             const pulleyWheels = modal.querySelector('[data-pulley-wheels]');
             const pulleyR = modal.querySelector('[data-pulley-r]');
             const pulleyBreakable = modal.querySelector('[data-pulley-breakable]');
             const pulleyLoad = modal.querySelector('[data-pulley-load]');
             const pulleyWood = modal.querySelector('[data-pulley-wood]');
+            const pulleyMetal = modal.querySelector('[data-pulley-metal]');
             const showPulley = () => {
                 const ts = meta.toolSettings || {};
                 const may = ts.pulleyWheels !== false;
@@ -655,27 +660,43 @@ export const editorScreen = {
                 pulleyLoad.value = String(load);
                 modal.querySelector('[data-pulley-load-value]').textContent = String(load);
                 modal.querySelector('[data-pulley-load-row]').classList.toggle('hidden', !breakable);
-                const wood = ts.pulleyWood === true;
+                const metal = ts.pulleyMetal === true;
+                const wood = !metal && ts.pulleyWood === true;
                 pulleyWood.checked = wood;
+                pulleyMetal.checked = metal;
                 modal.querySelector('[data-pulley-help]').textContent = (may
                     ? 'A click places a wheel (a piece), a drag across wheels threads a rope (a piece).'
                     : 'Ropes only, over the wheels you place in the level: place them with the Pulley tool. A rope is a piece.')
                     + (breakable ? ` The player's ropes snap when they pull harder than ${load} (a hanging weight of ${load}; a weight falling into a slack rope pulls far harder). The level's own ropes are Breakable if you made them so.` : '')
-                    + (wood ? ' The player\'s ropes are wood: fire, lava or the blowtorch lights one, and it parts where it caught a few seconds later. The level\'s own ropes are wood if you made them so.' : '');
+                    + (wood ? ' The player\'s ropes are wood: fire, lava or the blowtorch lights one, and it parts where it caught a few seconds later. The level\'s own ropes are wood if you made them so.' : '')
+                    + (metal ? ' The player\'s ropes are metal cables: one carries a current between the things it is tied to, and a short circuit through it melts it. The level\'s own ropes are cables if you made them so.' : '');
             };
-            const keepPulley = (key, value, plain) => {
+            // pairs: [key, value, plain] each, written in one update (showPulley sets the boxes from what is stored,
+            // so a second call would read a box the first has just put back)
+            const keepPulleys = pairs => {
                 const next = { ...(meta.toolSettings || {}) };
-                if (value === plain) delete next[key];
-                else next[key] = value;
+                for (const [key, value, plain] of pairs) {
+                    if (value === plain) delete next[key];
+                    else next[key] = value;
+                }
                 meta.toolSettings = Object.keys(next).length > 0 ? next : null;
                 showPulley();
                 scheduleSave();
             };
+            const keepPulley = (key, value, plain) => keepPulleys([[key, value, plain]]);
             pulleyWheels.addEventListener('change', () => keepPulley('pulleyWheels', pulleyWheels.checked, true));
             pulleyR.addEventListener('input', () => keepPulley('pulleyWheelR', parseInt(pulleyR.value, 10), WHEEL_R));
             pulleyBreakable.addEventListener('change', () => keepPulley('pulleyBreakable', pulleyBreakable.checked, false));
             pulleyLoad.addEventListener('input', () => keepPulley('pulleyLoad', parseInt(pulleyLoad.value, 10), BREAK_LOAD));
-            pulleyWood.addEventListener('change', () => keepPulley('pulleyWood', pulleyWood.checked, false));
+            // (wood or metal, not both: ticking one clears the other)
+            pulleyWood.addEventListener('change', () => {
+                const on = pulleyWood.checked;
+                keepPulleys(on ? [['pulleyMetal', false, false], ['pulleyWood', true, false]] : [['pulleyWood', false, false]]);
+            });
+            pulleyMetal.addEventListener('change', () => {
+                const on = pulleyMetal.checked;
+                keepPulleys(on ? [['pulleyWood', false, false], ['pulleyMetal', true, false]] : [['pulleyMetal', false, false]]);
+            });
             showPulley();
             modal.querySelectorAll('[data-gravity]').forEach(b => b.addEventListener('click', () => {
                 meta.gravityDir = b.dataset.gravity;

@@ -1,8 +1,8 @@
 # Pulleys: wheels and a rope threaded over them
 
-A plan (written 2026-12-19); stages 0 to 5 are built. A pulley is a new thing to build levels with: wheels,
-and one rope that runs from a tie, over the wheels in order, to another tie. The rope has no beads. The game solves
-it itself as one rule: the rope's length never grows.
+A plan (written 2026-12-19); stages 0 to 6 are built. A pulley is a new thing to build levels with: wheels, and
+one rope that runs from a tie, over the wheels in order, to another tie. The rope has no beads. The game solves it
+itself as one rule: the rope's length never grows.
 
 ## Status (2026-12-19)
 
@@ -53,6 +53,15 @@ it itself as one rule: the rope's length never grows.
   why, and the rest, under "Stage 5 results". A review found three levels rough to play (Dumbwaiter's tray tipped a
   block off its middle, Two for One and Sand Lift showed nowhere to tie the rope, Sand Lift's bucket looked closed):
   all rebuilt, under "Found in review". Not committed. Stage 6 (electricity) is next.
+- **Stage 6 built (2026-12-19):** a rope can be a metal cable (`customMeta.ropeKind: 'metal'`: the Pulley panel's
+  switch, the tool setting `pulleyMetal`, the level's settings, the pause menu's note). A cable is a branch of the
+  circuit between its two tied bodies, a 3 px wire of its length; it warms by its own `I² R` (`ropeHeat` on the joint,
+  in the `rope` group), glows, carries the live wires' dashes, and melts through past metal's `blowsAt` with a blown
+  wire's sparks and snap. Plain and wooden ropes don't conduct. Every lab is `[]`; `eleclab` has seven new scenes
+  appended to its baseline, no older entry changed. A review's fixes followed (the editor's ticks, a cable between two
+  sources, parallel cables, `warming` at rest). Live Wires' fifth level, **Extension Cord** (level 120), was built
+  after: a cable from a battery over a wheel to a far rail melts the wire under the ball. Not committed. Under "Stage
+  6 results".
 
 ## Why not a Box2D joint, and why not beads
 
@@ -205,8 +214,9 @@ them, a Box2D joint behind it). The list is "What the game does with joints toda
   skips it.
 - **A thing cut in two** (laser, fire, a hole's bite) hands its joints to the piece at each end. Those places make
   the joint again and must carry `via` and `sides` over: one helper that makes a joint again on another body.
-- **It doesn't conduct.** Today every joint between two bodies is a branch of the circuit, with no resistance of
-  its own. A pulley is skipped there until stage 6 makes a metal one a wire.
+- **Only a cable conducts.** Every other joint between two bodies is a branch of the circuit, with no resistance of
+  its own. A plain or wooden rope is no branch; a metal one, a cable, is a wire between its two tied bodies (stage 6,
+  section 8).
 - **Select** works on bodies; no joint can be selected. A rope follows what it is tied to and threaded over: its
   length scales with a selection that holds all of it, as a rod's does, and in the level editor, where nothing has
   moved yet, a rope whose things are moved is measured again, so it stays taut while a level is laid out.
@@ -1334,6 +1344,172 @@ tools); the physics and the code were not changed.
 
 - Section 8, `eleclab` scenes, and the level that uses a cable: Live Wires' fifth.
 
+#### Stage 6 results (2026-12-19)
+
+**What was built.**
+
+- **The rope's kind.** `customMeta.ropeKind: 'metal'` on the joint, as wood's, so saves, copies, share links and level
+  files carry it. The Pulley panel has a **Metal cable (conducts)** switch (`state.pulleyMetal`, a tool setting:
+  `LEVEL_TOOL_DEFAULTS`, the level file's validator, the editor's settings window "The player's ropes are metal cables
+  (they conduct)", the pause menu's note). Wood and metal are one or the other: turning one on turns the other off, in
+  the panel and in the editor's window.
+- **In the circuit** (`js/physics/electricity.js`, `js/physics/rope-cable.js`): the joint walk hands a pulley rope to
+  `cableBranch`. A rope conducts by its kind's `conducts` (`ropeConducts`; plain has no kind, wood 0, metal 1), so no
+  code asks for a kind by name. A cable is one branch between its two tied bodies with the extra resistance of a 3 px
+  wire of its length, `max(0.05, length / 3) / conducts`, and always a branch of its own (`addEdge(..., own)`): two
+  cables side by side, or a cable beside a touch or a rod between the same two things, share the current by their
+  resistances whatever order they are walked in. Tied to a battery it meets the end its tie point is on (`endOf`, as a
+  contact point does); tied to the casing, tied to the same node at both ends, or waiting (a body or a wheel out of the
+  world) it is no branch. The wheels are not nodes (section 8). A battery whose only link to a conductor or to a
+  battery (its own other end too) is a cable counts as touched (`sourceTouches`), so the pass doesn't skip it.
+- **Heat.** The current along a cable's branch heats its two end bodies by their own halves only (a joint's branch
+  heats nothing of its own); the cable's `I² R` warms `ropeHeat` on the joint by the bodies' rule (`0.07 × power` over
+  the heat store of a 3 px stroke of its length, towards that × 90 and no further). It cools to the air every tick as
+  a body of that outline does (`coolCables`, metal's `airCools`), down to 0 under 0.001. It sets the level AI's
+  `warming` (`electricityRunning`) only while its heat still rises by more than `WARMING` (2e-4) over a whole tick,
+  the air's share counted (`heatBeforeCooling`); at rest it gains what the air takes and is not warming. Past metal's `blowsAt` (1) it melts through at its middle: the blown wire's
+  sparks (`sparkBurst`, 6) and snap, its ends drawn falling away glowing (`noteSnapped`, melted), and the joint on
+  `burning.js`'s let-go list (`letGoRope`), so Rewind and Retry bring it back, cold, as they bring back a rope fire
+  parted.
+- **State.** `ropeHeat` in `js/matter/state.js` (`where: 'joint'`): Rewind's `rope` group (a number), Retry's `rope`
+  group (0 where set); no save key. `rope-fire.js` keeps every rope that has had fire *or heat* in its `fired` set
+  (`keepRopeState`), so Rewind and Retry reach a hot cable out of the world too.
+- **Drawing** (`js/render/pulleys.js`): a cable is grey (#a8b3c1), 1.6 px with a 3 px dark edge and a thin shine,
+  so it reads thinner than a plain rope (2.2) and a wooden one (2.6). As it heats it glows in the metal bodies' own
+  colours (`metalGlow`, with a soft halo except in low graphics), and while it carries over 0.002 A the live wires'
+  dashes crawl along it. A melted cable's ends are thin and glow at their tips. Drawing reads `ropeHeat` and
+  `cableAmps(c)` and writes nothing.
+- **Labs.** `eleclab`: `elec-cable-lamp`, `elec-cable-insulated`, `elec-cable-cut`, `elec-cable-fuse`,
+  `elec-cable-loop`, `elec-cable-twin`, `elec-cable-beside`, appended to `dev/lab/elecbaseline.json` (now 31; the 24
+  older entries kept as they were, and they matched before the new ones were added; `elec-cable-fuse` retaken once
+  when its wheels moved to wrap the cables); `cables()` (the numbers below) and `cableState()` (a hot cable saved and loaded, Rewind and Retry
+  across its melting; `wrong: []` when right). The fire lab's fingerprint adds the cables' heat only when a scene has a
+  metal rope, so no older baseline moves.
+
+**Measured** (`eleclab.cables()`, steps of 1/60 s):
+
+| Scene | What | Result |
+|---|---|---|
+| `elec-cable-lamp` | strength-1 battery, a 140 px cable over a fixed wheel to a fixed lamp, a fixed 6 px wire back | 0.0410 A, lamp 0.252; the cable warms to 0.35 in 2 s and settles at 0.536 (about 540 °C) |
+| `elec-cable-insulated` | the same with a plain rope, and with a wooden one | 0 A, both lamps dark, no heat |
+| `elec-cable-cut` | the lamp scene, the laser across the cable at 2 s | lit as above until the cut; dark from the next tick |
+| `elec-cable-fuse` | strength-2 battery, two 125 px cables round the outside of two wheels from its ends to a metal box (a short) | 0.0954 A, 0.682 at 0.5 s; both melt through at step 47 (0.78 s) and the box falls |
+| `elec-cable-loop` | strength-1 battery, a 291 px cable from its − end over a wheel above to its + end, nothing else | a short from the first tick: 0.0438 A; warms to 0.49 in 3 s and settles at 0.615 |
+| `elec-cable-twin` | the lamp scene with a second like cable beside the first | 0.0259 A along each (half of the lamp's 0.0519 each), lamp 0.404; each settles at 0.215, by its own share |
+| `elec-cable-beside` | the lamp scene with a second cable from the lamp round a small wheel to the return wire it touches | the second cable carries 0.0150 A beside the touch; lamp 0.0440 A, 0.291 |
+
+- **How bright a cable can light a lamp.** A cable's heat settles at about 321 × I², so it melts at 0.0558 A and up:
+  a lamp on cables alone lights to about 0.47 at most. A strength-1.5 battery in the lamp scene (0.0614 A) melts the
+  cable in about 3.5 s; that was the first lamp scene, and it is why the scenes use strength 1. `CABLE_THICK` (3) is
+  the one number that moves this.
+- `cableState()`: the fuse's two cables saved at step 20 (heat 0.4744 each) and loaded have the same heat to the last
+  bit, and melt at step 47 as the cables not saved do; Retry after the melt brings both back whole and cold; Rewind to
+  a snapshot before the melt restores the snapshot's heat exactly, and the cables melt again within the next two steps
+  (Rewind doesn't restore `state.stepCounter`, so the materials tick can fall a step later: standing, as for every
+  scene). The lamp's current is the same after a save and a load.
+
+**Checks** (browser pane, the PC; rerun on port 8147 after the review fixes below):
+
+| Check | Result |
+|---|---|
+| `pulleylab.check()`, `repeats()` | `[]`, `[]` |
+| `eleclab.check()` (31 scenes), `cableState()` | `[]`, `wrong: []` |
+| `firelab.check()` | `[]` |
+| `holelab.check()` (51 scenes), `checkLevels()` (111) | `[]`, `[]` |
+| `mattercheck.check()` | `[]` |
+| `checkSolutions()` | `[]` (84 replayed, Extension Cord's included; 36 levels without one) |
+| `rewindlab.check()` on `eleclab`'s and `pulleylab`'s 61 scenes | no errors, none unexplained; the seven cable scenes list only `state.stepCounter` not restored (and `body.cornersAt` in `elec-cable-fuse`), nothing changed by a restore, apart 0 px; the rest are the standing ones (`body.cornersAt`, `cells.spare`, `angle` last bits) |
+| `drawlab.checks()` (fresh page) | all `[]`, no module failed. (Run first in the page the by-hand tests below had used, `holes` and `levels` listed 7 and 4 scenes; on a fresh page none, and `holelab.check()` and `checkLevels()` were `[]` on their own before.) |
+| `drawlab.pair()` (`fewest: 1`) | `elec-cable-lamp` at 6 s (cable at 0.5, dashes): 0.000% of pixels off by more than 32 (0.041% at all, largest 67), none past 64; `elec-cable-fuse` at 0.5 s (cables at 0.68, glowing, round their wheels): 0.000% (0.082% at all, largest 22); `elec-cable-twin` at 3 s: 0.000% (0.040% at all, largest 67), none past 64; noise 0.000% in each |
+
+**Review fixes** (after the first review of this stage):
+
+- The level editor's two ticks ("ropes are wood", "ropes are metal cables") could not be turned on: each change
+  handler cleared the other box first, which cleared its own value before it was read. Now each writes both keys in
+  one update (`keepPulleys`). By real clicks on Extension Cord's window: Metal off (file: no `pulleyMetal`), Wood on
+  (`pulleyWood: true`), Metal on (Wood clears; `pulleyMetal: true`), the page reloaded and the window reopened: Metal
+  ticked. The level's file came out byte for byte as it was, so its `pulleyMetal` is now set through the window.
+- A cable tying a battery's end to another battery, or to its own other end, carried nothing until something else
+  touched a battery: the first look (`sourceTouches`) wanted a conductor at the other end. It takes a source too now;
+  `elec-cable-loop` holds it (a short from the first tick).
+- A second cable between the same two nodes, or a cable beside a touch or a rod there, was dropped: the graph kept one
+  branch per pair of nodes, and which one survived hung on the order of the walk. A cable is always a branch of its
+  own now (`addEdge(i, j, extra, own)`); `elec-cable-twin` and `elec-cable-beside` hold it. The 24 older entries of
+  the electricity baseline didn't move.
+- `warming` never cleared on a cable at rest (it compared the gain with the loss the air had already taken). It now
+  holds only while the cable's heat rose by more than `WARMING` over the whole tick (`heatBeforeCooling`):
+  `elec-cable-loop` after 20 s rises by 2.7e-7 a tick and `electricityRunning()` is false; the lamp scene's cable
+  rises by 7e-3 a tick at 0.5 s, 5e-4 at 5 s and 2e-7 at 15 s. (The lamp scene still answers true at rest, from its
+  thin fixed return wire: a body's `warming` in `heat()` has the same flaw, older than this stage, and is left alone
+  here, since changing it may change when the level AI calls a level settled.)
+- Smaller: Rewind keeps the cables' currents (the snapshot carries them), so a live cable keeps its dashes while
+  scrubbing; `elec-cable-fuse`'s wheels moved in (770 and 830) so its cables run round their outsides (the entry
+  retaken on its own); `endOf` reads the battery's cosine and sine from Box2D (`_b2.c`, `.s`) instead of
+  `Math.cos`/`Math.sin` (every baseline held); the stale `liveCables` comment and the unused `isCable` are gone; `eRope`
+  is emptied with the edges each pass.
+- Left as they are: a cable taken out of the world (undone) keeps its heat until it comes back, as a body out of the
+  world does (nothing cools what isn't in the world); a melted cable stays in `rope-fire.js`'s `fired` set until Retry
+  (it only means Rewind and Retry look at it).
+
+**By hand** (browser pane, sandbox, port 8139). The Pulley panel's switches, Play, the laser, the eraser and the ropes
+were the mouse's own; the battery, the wheel, the lamp and the fixed return wire were put in from the console with the
+tools' own makers (`makeBattery`, `makeWheel`, `makeLamp`, a fixed metal stroke).
+
+- The Metal switch turns Wooden off and the other way round.
+- A cable dragged from the battery's + end over the wheel to the lamp threads the wheel (`via` 1) and is metal; with
+  gravity on the lamp lit (0.0419 A, glow 0.26) and the cable warmed (0.45 after 3 s).
+- The laser across the cable between the battery and the wheel snapped it; the lamp went dark.
+- The scene saved before the cut (`serializeScene`) and loaded on a reloaded page: the cable metal, over its wheel,
+  at its saved heat; with gravity on the same current to the last bit (0.04185226640614827) and the heat going on up.
+- The cable erased and a plain rope dragged the same way with the switch off: it threads the wheel and the lamp stays
+  dark.
+
+**Done differently from the plan.**
+
+- **The level came after the rest,** asked for once the stage was reported (below).
+- **A cable's ends heat only by their own halves.** A rope has no body, so its own `I² R` goes to `ropeHeat`, not to
+  the bodies it is tied to.
+
+**Not done or not verified.**
+
+- No phone. A rope is drawn on the canvas in both of `pair()`'s pictures, so `pair()` checks what is around the cable,
+  not the cable's own look; that was looked at in the pane only.
+- `eleclab.names()` doesn't register the lab's scenes with the fire lab's harness (older than this stage): call
+  `check()` or `cables()` first before `drawlab.pair()` on one of them.
+- The share link and the Save and Load buttons were not pressed (the scene went through `serializeScene` and
+  `deserializeScene`, which they use). Undo of a cable, copy and paste and Rewind by hand weren't tried: `rewindlab`
+  and `cableState()` cover Rewind and Retry from the console.
+- No sound of its own: a melting cable uses the blown wire's snap, and a live one the battery's hum.
+
+**The level: Extension Cord** (`levels/extension-cord.json`, Live Wires' fifth, level 120, 2 stars).
+
+- **The idea:** Short Circuit's wire under the ball, with the circuit pulled apart. The right rail touches a fixed
+  battery's − end (strength 2.5) high on the right; the left rail ends in a post high on the left; a fixed wheel
+  hangs between them at the top. The player has the Pulley tool with metal ropes and no wheels of their own
+  (`pulleyWheels: false`, `pulleyMetal: true`), 2 pieces, par 1. Hint: "A metal cable carries a current. Run one
+  from the battery over the wheel to the far rail."
+- **Made** in the level editor (Edit on the level select, on localhost): a seed file and its line in
+  `js/challenges/levels.js` (after `pullThePlug`), then the bodies put in with the tools' makers from the console
+  (`createStrokeRigidBody` through the fire lab's kit, `makeBattery`, `makeWheel`) and written by the editor's own
+  save. Nothing else changes: Live Wires is the last pack, so no pack's stars move, and a player who kept Live Wires
+  open by `MOVED_PACKS` keeps it open, since a pack opens if any of its levels is kept.
+- **The wire is 1.4 px** (Short Circuit's is 4). A cable and a wire in one loop carry the same current, so the wire
+  must warm faster than the cable for the cable to outlast it. A 2 px wire barely does (the thick rails it lies on take
+  its heat): it took 21 s, the cable at 0.55 the while. At 1.6 px it melts in 5.6 s, at 1.4 px in 2.6 s. The
+  shortest way over the wheel to the left rail (to its nearest corner) is about 505 px of cable: 0.041 A, the cable at
+  0.35 when the wire goes (solved at step 199). At that current a cable settles near 0.55 if nothing melts.
+- **Measured** (level AI's harness, seeded): the recorded solution (battery's + end, over the top of the wheel, to the
+  post) melts the wire at step 157 and is solved at step 265 (4.4 s). The same drag the other way, and one to the left
+  ledge, solve it too (272 and 385 steps). A cable from + to the right rail shorts the battery and melts the cable,
+  not the wire; one from the − end, or none, leaves the ball where it is.
+- **Played** from level select with the level opened for a new profile (on port 8147, its storage cleared after):
+  the Pulley tool chosen and Go pressed with the mouse, the cable dragged through `playPointer` (the pane's drag
+  tool draws straight lines, and a straight line from the battery can't cross the wheel). The cable carried its
+  dashes, the wire glowed and melted, the ball fell into the cup: "Solved! ★★★".
+- **Checks** after it (fresh page): `drawlab.checks()` all `[]`; `checkSolutions()` `[]`, now 84 replayed;
+  `holelab.checkLevels()` `[]`, and its baseline took level 119 (the new one) in, the 111 older entries unchanged.
+- **Not tried:** a phone, and a person who hasn't seen the solution. The 1.4 px wire is thin to see.
+
 ## Checks, in one place
 
 - Every stage: `holelab.check()` and `checkLevels()`, `firelab.check()`, `eleclab.check()`, rewindlab,
@@ -1357,7 +1533,8 @@ blast). Each line is code that today takes a joint to be two ends with a straigh
 - `joints.js:278` `turnJointEnds`: never sees it; the solver turns the ends.
 - `physics/motors.js:28` `jointStretch` and `mechanisms.js:55`: a Breakable joint's stretch is the straight distance
   less its length. A rope breaks by its pull instead (stage 3).
-- `physics/electricity.js:497` and `690`: every joint with two bodies is a branch. Skipped until stage 6.
+- `physics/electricity.js:497` and `690`: every joint with two bodies is a branch. A rope is skipped there; since
+  stage 6 a cable is a branch of its own (`cableBranch`).
 - Already harmless without a Box2D joint: `driveJoint`, `freeJoint`, `tuneJoint`, `destroyJoint` (they return),
   `physics/solids.js:156` `softenJoints` (a rope on hot metal doesn't stretch), `box2d/body.js:228` `destroyBody`.
 

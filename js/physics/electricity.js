@@ -10,6 +10,9 @@
 //      and sets amps on every body a current runs through (drawing, sound, the level AI).
 // It keeps nothing between ticks but volts, volts2 and amps on the bodies (js/matter/state.js, Rewind's 'electric'
 // group). No random numbers. Without a source it costs one test a tick.
+// A metal pulley rope, a cable (physics/rope-cable.js, docs/pulleys.md section 8), is a branch between the two bodies
+// it is tied to, with a thin wire's resistance of its own: the I² R of that warms the cable (its ropeHeat), not its
+// ends, and past its kind's blowsAt it melts through. A plain or wooden rope is no branch.
 import { Body, Composite, Constraint, world, worldGenerators, worldSources } from '../core/engine.js';
 import { state } from '../core/state.js';
 import { idOf, kindOf, numbersOf } from '../matter/registry.js';
@@ -21,6 +24,7 @@ import { addHeatAt, cellPoint, gridOf, syncGrid } from './grid.js';
 import { applyMaterial, fixedLinks, setElectricHooks, takeAway } from './materials.js';
 import { heatStoreOf, thicknessOf } from './heat.js';
 import { isPulley } from './joint-bodies.js';
+import { cableMaterial, cableResistance, cableStore, coolCables, heatBeforeCooling, meltCable, ropeConducts, ropeWaits, warmCable } from './rope-cable.js';
 import { sparkBurst } from './sparks.js';
 
 // ---- Numbers ----------------------------------------------------------------------------------------------------
@@ -82,8 +86,10 @@ const isSource = b => !!(b.customMeta && b.customMeta.battery && !b.customMeta.c
 // Which end of a two-ended body (its long axis) a world point is on: 1 the + end, -1 the − end, 0 neither
 function endOf(b, x, y) {
     const len = b.customMeta.battery.length || 56;
-    const c = Math.cos(b.angle);
-    const s = Math.sin(b.angle);
+    // (the cosine and sine Box2D holds for the body; worked out only for one not in the engine yet)
+    const r = b._b2;
+    const c = r ? r.c : Math.cos(b.angle);
+    const s = r ? r.s : Math.sin(b.angle);
     const along = (x - b.position.x) * c + (y - b.position.y) * s;
     if (along > len * TERMINAL) return 1;
     if (along < -len * TERMINAL) return -1;
@@ -100,6 +106,7 @@ let eA = new Int32Array(1024), eB = new Int32Array(1024);
 let eG = new Float64Array(1024), eRa = new Float64Array(1024), eRb = new Float64Array(1024);
 let eX = new Float64Array(1024); // a branch's own resistance besides its ends' (an arc's: R_ARC and more), 0 for a touch
 let eI = new Float64Array(1024); // the current along a branch this tick
+const eRope = []; // branch -> the cable it is (its own resistance is eX, and its heat the cable's), or null
 let edges = 0;
 let nodeR = new Float64Array(256); // node -> its body's resistance (0: a source's end)
 let nodeAmps = new Float64Array(256), nodeHeat = new Float64Array(256); // node -> the current through it, the heat it gets
@@ -162,15 +169,19 @@ function join(i, j) {
     if (ri !== rj) parent[ri < rj ? rj : ri] = ri < rj ? ri : rj;
 }
 
-// One branch per two nodes, however many contacts they touch by (a body is often several shapes in the engine)
+// One branch per two nodes, however many contacts they touch by (a body is often several shapes in the engine).
+// A cable is a branch of its own whatever else joins its two nodes (own): two cables side by side, or a cable
+// beside a touch or a rod, share the current by their resistances, in whatever order they are walked.
 const edgeKeys = new Set();
 
-function addEdge(i, j, extra = 0) {
-    const lo = i < j ? i : j;
-    const hi = i < j ? j : i;
-    const key = hi < 32768 ? lo * 32768 + hi : lo * 1073741824 + hi; // (a small integer while it can be: faster)
-    if (edgeKeys.has(key)) return -1;
-    edgeKeys.add(key);
+function addEdge(i, j, extra = 0, own = false) {
+    if (!own) {
+        const lo = i < j ? i : j;
+        const hi = i < j ? j : i;
+        const key = hi < 32768 ? lo * 32768 + hi : lo * 1073741824 + hi; // (a small integer while it can be: faster)
+        if (edgeKeys.has(key)) return -1;
+        edgeKeys.add(key);
+    }
     if (edges >= eA.length) {
         eA = grow(eA, Int32Array, edges + 1);
         eB = grow(eB, Int32Array, edges + 1);
@@ -188,6 +199,7 @@ function addEdge(i, j, extra = 0) {
     eRb[edges] = rb;
     eX[edges] = extra;
     eG[edges] = 1 / (R_CONTACT + extra + 0.5 * ra + 0.5 * rb);
+    eRope[edges] = null;
     join(i, j);
     return edges++;
 }
@@ -496,7 +508,14 @@ const conducting = o => isSource(o) || conductsOf(o) > 0;
 function sourceTouches(srcs) {
     for (const s of srcs) if (touchingAny(s, conducting)) return true;
     for (const c of Composite.allConstraints(world)) {
-        if (isPulley(c)) continue; // (a pulley's rope doesn't conduct: docs/pulleys.md, stage 6)
+        if (isPulley(c)) {
+            // (a cable conducts between its ties, a source to a source too: two of its own ends, or two batteries in
+            // a row; a plain or wooden rope doesn't)
+            const a = c.bodyA;
+            const b = c.bodyB;
+            if (a && b && ropeConducts(c) > 0 && !ropeWaits(c) && ((isSource(a) && conducting(b)) || (isSource(b) && conducting(a)))) return true;
+            continue;
+        }
         const a = c.bodyA;
         const b = c.bodyB;
         if (a && b && ((isSource(a) && conductsOf(b) > 0) || (isSource(b) && conductsOf(a) > 0))) return true;
@@ -656,6 +675,8 @@ export function liveArcs() {
 
 // materials.js, every materials tick, after the heat flows (handed over by initElectricity: setElectricity)
 export function stepElectricity(all) {
+    coolCables(); // (a hot cable cools with or without a battery in the world)
+    cables.clear();
     const srcs = worldSources();
     const gens = worldGenerators();
     if (srcs.size === 0 && gens.size === 0) {
@@ -686,12 +707,16 @@ export function stepElectricity(all) {
     sources.length = 0;
     nodes = 0;
     edges = 0;
+    eRope.length = 0;
     edgeKeys.clear();
     // Branches: contacts, joints, fixed pairs
     eachContact(visitContact);
     for (const c of Composite.allConstraints(world)) {
         if (c.customMeta && c.customMeta.generator) continue; // (a generator: its own branch, below)
-        if (isPulley(c)) continue; // (a pulley's rope doesn't conduct until stage 6 of docs/pulleys.md)
+        if (isPulley(c)) {
+            cableBranch(c); // (a cable: a branch with a wire's resistance; a plain or wooden rope: none)
+            continue;
+        }
         const a = c.bodyA;
         const b = c.bodyB;
         if (!a || !b) continue;
@@ -778,9 +803,16 @@ export function stepElectricity(all) {
         const half = Math.abs(I) * 0.5;
         nodeAmps[i] += half;
         nodeAmps[j] += half;
+        eI[e] = I;
+        if (eRope[e] !== null) {
+            // (a cable: its ends heat by their own halves, the cable by its own resistance)
+            nodeHeat[i] += I * I * 0.5 * eRa[e];
+            nodeHeat[j] += I * I * 0.5 * eRb[e];
+            if (I !== 0) cables.set(eRope[e], Math.abs(I));
+            continue;
+        }
         nodeHeat[i] += I * I * 0.5 * (eRa[e] + eX[e]);
         nodeHeat[j] += I * I * 0.5 * (eRb[e] + eX[e]);
-        eI[e] = I;
     }
     hold();
     // A source carries what goes through it: the current along its inside
@@ -808,6 +840,69 @@ export function stepElectricity(all) {
     blowing.clear();
     warming = false;
     for (let i = 0; i < nodes; i++) if (nodeHeat[i] > 0 && nodeEnd[i] === 0) heat(nodeBody[i], nodeHeat[i]);
+    if (cables.size > 0) heatCables();
+}
+
+// ---- Cables (metal pulley ropes: physics/rope-cable.js) -------------------------------------------------------------
+const cables = new Map(); // cable -> the current along it this tick (heat; drawing: cableAmps)
+
+// Rope c as a branch between the bodies it is tied to, if it conducts, is in the world whole and both its ends conduct.
+// A tie on a battery meets the end it is tied on (none on its casing); a cable tied by both ends to one battery's two
+// ends is a short through it.
+function cableBranch(c) {
+    const k = ropeConducts(c);
+    if (!(k > 0)) return;
+    const a = c.bodyA;
+    const b = c.bodyB;
+    if (!a || !b || gone(a) || gone(b) || ropeWaits(c)) return;
+    let i = nodeFor(a);
+    if (i < 0) return;
+    let j = nodeFor(b);
+    if (j < 0) return;
+    if (nodeEnd[i] !== 0) {
+        const p = Constraint.pointAWorld(c);
+        const end = endOf(a, p.x, p.y);
+        if (end === 0) return;
+        if (end === -1) i++;
+    }
+    if (nodeEnd[j] !== 0) {
+        const p = Constraint.pointBWorld(c);
+        const end = endOf(b, p.x, p.y);
+        if (end === 0) return;
+        if (end === -1) j++;
+    }
+    if (i === j) return;
+    eRope[addEdge(i, j, cableResistance(c, k), true)] = c; // (its own branch, beside any touch or joint of the two)
+}
+
+// The cables a current ran along this tick: each warms by the I² R of its own resistance, as a body does (heat),
+// towards that a tick times TAU and no further; one past its kind's blowsAt melts through
+function heatCables() {
+    let melted = null;
+    for (const [c, I] of cables) {
+        const mat = cableMaterial(c);
+        if (!mat) continue;
+        const power = I * I * cableResistance(c, ropeConducts(c));
+        const d = (KH * power) / Math.max(1e-6, cableStore(c, mat)) - (c.customMeta.ropeHeat || 0) / TAU;
+        if (!(d > 0)) continue;
+        const melts = warmCable(c, d);
+        if (melts) (melted || (melted = [])).push(c);
+        // Still warming: its heat rose by more than WARMING over the whole tick, the air's share (taken first, in
+        // coolCables) counted. A cable at rest gains each tick what the air takes, and is not warming.
+        else if (c.customMeta.ropeHeat - heatBeforeCooling(c) > WARMING && kindOf(c.customMeta.ropeKind).blowsAt > 0) warming = true;
+    }
+    if (melted === null) return;
+    for (const c of melted) {
+        blowing.add(c);
+        snaps++;
+        cables.delete(c);
+        meltCable(c);
+    }
+}
+
+// The current along a cable at the last tick (render/pulleys.js: the dashes along it), 0 for none
+export function cableAmps(c) {
+    return cables.get(c) || 0;
 }
 
 // What the group's circuit is: its branches and their conductances, its sources' strengths. The same whatever order
@@ -1024,7 +1119,9 @@ export function electricSnapshot() {
         group.keep(m, v, 0);
         out.push([b, v]);
     }
-    return { bodies: out, sigs, held: held.map(h => h.slice()), arcs: arcs.map(a => ({ ...a })) };
+    // (the cables' currents are for drawing only, the next tick finds them again: kept so a live cable keeps its
+    // dashes while Rewind scrubs, as the wires beside it keep theirs)
+    return { bodies: out, sigs, held: held.map(h => h.slice()), arcs: arcs.map(a => ({ ...a })), cables: [...cables] };
 }
 
 export function restoreElectricSnapshot(snap) {
@@ -1034,6 +1131,7 @@ export function restoreElectricSnapshot(snap) {
         if (m && (m.volts !== undefined || m.volts2 !== undefined || m.amps)) group.blank(m);
     }
     carrying = new Set();
+    cables.clear();
     signatures.clear();
     fixedStale = true;
     held = snap && snap.held ? snap.held.map(h => h.slice()) : [];
@@ -1045,6 +1143,7 @@ export function restoreElectricSnapshot(snap) {
             group.putBack(b.customMeta, v, 0);
             if (b.customMeta.amps) carrying.add(b);
         }
+        if (snap.cables) for (const [c, I] of snap.cables) cables.set(c, I);
     }
 }
 
@@ -1062,6 +1161,7 @@ export function resetElectricity() {
         if (m.amps) m.amps = 0;
     }
     carrying = new Set();
+    cables.clear();
     blowing.clear();
     warming = false;
     signatures.clear();

@@ -81,6 +81,7 @@ const TOOL_SETTINGS = {
     pulleyWheelR: v => typeof v === 'number' && Number.isFinite(v) && v >= WHEEL_R_MIN && v <= WHEEL_R_MAX,
     pulleyBreakable: v => typeof v === 'boolean',
     pulleyWood: v => typeof v === 'boolean', // (wooden ropes, which burn: physics/rope-fire.js)
+    pulleyMetal: v => typeof v === 'boolean', // (metal cables, which carry a current: physics/rope-cable.js)
     pulleyLoad: v => typeof v === 'number' && Number.isFinite(v) && v >= BREAK_LOAD_MIN && v <= BREAK_LOAD_MAX
 };
 
