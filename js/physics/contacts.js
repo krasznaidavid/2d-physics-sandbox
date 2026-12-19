@@ -2,17 +2,16 @@
 // game reads them from, so it doesn't depend on how the physics engine keeps them (Box2D's events, read in
 // box2d/contacts.js).
 import { contactPointsOf, eachBox2DContact, onBox2DImpact, someTouching } from './box2d/contacts.js';
-import { eachParticleTouch, onParticleImpact, particleTouchPoint, particlesOn, someParticleTouching } from './drops/particles.js';
+import { eachParticleTouch, onParticleImpact, particleTouchPoint, someParticleTouching } from './drops/particles.js';
 
 // fn(a, b, contact) for each two things touching after the last step. a and b are whole bodies, never a
 // part of one. contact.depth: how far they overlap (px); contact.point: a point where they touch, or null;
 // contact.sensor: one of them only senses, and lets the other through. The order is the engine's, the
 // same on every run. The record is reused for every pair: read it during the call, don't keep it.
-// With particle drops (physics/drops/particles.js), a drop touching a body comes after the engine's pairs, the drop
-// first.
+// A drop (physics/drops/particles.js) touching a body comes after the engine's pairs, the drop first.
 export function eachContact(fn) {
     eachBox2DContact(fn);
-    if (particlesOn) eachParticleTouch(fn);
+    eachParticleTouch(fn);
 }
 
 // Every point (up to two) where the two things of the contact eachContact's fn was just handed touch, into out as
@@ -25,7 +24,7 @@ export function contactPoints(contact, out) {
 // fn(other) for each thing touching body now, until fn returns true; returns whether one did. For a few bodies: it asks
 // the engine about each one (a walk over every contact costs less once there are many)
 export function touchingAny(body, fn) {
-    if (particlesOn && someParticleTouching(body, fn)) return true;
+    if (someParticleTouching(body, fn)) return true;
     if (body.isParticle) return false;
     return someTouching(body, fn);
 }

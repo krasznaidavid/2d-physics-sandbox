@@ -783,10 +783,9 @@ function meltWater(spots, area, vel) {
     addDrops(drops);
 }
 
-// A drop of water from melting ice, through the drop store's factory as water. Its air stays water's own even with
-// gravity off, and it records no start pose: as it always has (changing either would be a change of behaviour).
+// A drop of water from melting ice
 function waterDrop(x, y, from) {
-    const d = createDrop(x, y, 'water', 4.2, 0.008, { snapshot: false, meta: { derived: true, wasConsumed: true } });
+    const d = createDrop(x, y, 'water', 4.2, { meta: { derived: true, wasConsumed: true } });
     Body.setVelocity(d, { x: from.velocity.x, y: from.velocity.y });
     return d;
 }

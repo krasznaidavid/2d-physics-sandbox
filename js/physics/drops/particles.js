@@ -1,7 +1,7 @@
-// The drop store's particle backend (docs/particle-liquids.md, stage 3): drops of the kinds in PARTICLE_KINDS are
-// not Box2D bodies but particles of the liquid solver (native/liquid/liquid.c, vendor/liquid/). On by default since
-// 2026-12-19 (stage 3's play-test); ?liquid=bodies in the address turns it off, and then nothing here runs and every
-// drop is a body, as before. So does a browser that can't load the solver.
+// The drop store's particles (docs/particle-liquids.md, stages 3 to 6): every drop and grain is a particle of the
+// liquid solver (native/liquid/liquid.c, vendor/liquid/), not a Box2D body. The body drops they replaced are gone
+// since stage 6. The solver is WebAssembly, as Box2D is, and loads the same way: a browser that can't load it can't
+// run the game at all (js/physics/box2d/load.js).
 //
 // Each particle drop has a small object the rest of the game holds, shaped like a drop body as far as the game
 // reads one (position, velocity, circleRadius, customMeta, id, mass, force...): a handle. Its place and speed are
@@ -18,15 +18,8 @@ import { PER_SECOND, b2 } from '../box2d/world.js';
 import { FLUID_TYPES } from '../../matter/tables.js';
 import { nextDropId } from '../model/ids.js';
 
-export let particlesOn = typeof location !== 'undefined' && new URLSearchParams(location.search).get('liquid') !== 'bodies';
-if (particlesOn) {
-    try {
-        await loadLiquid();
-    } catch (e) {
-        console.warn('The liquid solver did not load: drops are bodies', e);
-        particlesOn = false;
-    }
-}
+// (under Node, the checks that import this make no drops: the solver is loaded in a browser only)
+if (typeof location !== 'undefined') await loadLiquid();
 
 // The kinds that are particles, and their index in the solver (with its mass relative to water's, viscosity,
 // beading and grain flags)
@@ -54,9 +47,9 @@ const KINDS = {
 };
 // A kind of grains, from its body grains' settings. It weighs what a body grain of radius r did: its density against
 // water's, by its area against a drop of water's. Its rolling resistance is three times what Box2D gave body grains
-// (0.045 times their static friction, box2d/body.js): with Box2D's, a poured pile of sand spread a sixth wider and
-// stood a sixth lower than body sand's (dev/compare.js's pour: 76 px high and 348 wide, against 63 and 412; 72 and 369
-// now). Slag, cinders and gunpowder pile within 13% of their bodies' too; ash a little lower and wider.
+// (0.045 times their static friction, box2d/body.js until stage 6): with Box2D's, a poured pile of sand spread a sixth
+// wider and stood a sixth lower than body sand's (dev/compare.js's pour: 76 px high and 348 wide, against 63 and 412;
+// 72 and 369 now). Slag, cinders and gunpowder pile within 13% of their bodies' too; ash a little lower and wider.
 function grainKind(index, name, r) {
     const t = FLUID_TYPES[name];
     return {
@@ -64,7 +57,6 @@ function grainKind(index, name, r) {
         grain: r, friction: t.friction, roll: 3 * 0.045 * t.frictionStatic, air: t.frictionAir
     };
 }
-export const isParticleKind = kind => particlesOn && KINDS[kind] !== undefined;
 // (the dev labs': the solver's exports and the kinds, to try settings on; null before the first particle drop)
 export const solverForLab = () => (w ? { w, KINDS } : null);
 

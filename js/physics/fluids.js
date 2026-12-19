@@ -194,7 +194,7 @@ const MIX = {
 // The drop of sour water a thinned drop turns into, moving the way it was
 function sourWater(drop) {
     const r = drop.circleRadius || 4;
-    const d = createDrop(drop.position.x, drop.position.y, 'water', r, drop.frictionAir);
+    const d = createDrop(drop.position.x, drop.position.y, 'water', r);
     Object.assign(d.customMeta, { sour: true, derived: true, wasConsumed: true });
     Body.setVelocity(d, { x: drop.velocity.x, y: drop.velocity.y });
     return d;

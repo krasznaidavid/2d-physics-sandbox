@@ -112,7 +112,7 @@ export function kit(P) {
             for (let y = y1 - r; y >= y0 + r; y -= rise, row++) {
                 for (let x = x0 + r + (packed && row % 2 ? step / 2 : 0); x <= x1 - r; x += step) {
                     const c = P(x, y);
-                    drops.push(createDrop(c.x, c.y, kind, r, 0.12));
+                    drops.push(createDrop(c.x, c.y, kind, r));
                 }
             }
             return drops;

@@ -3,7 +3,7 @@
 // as Matter.js 0.19 made them, which the game was first built on, under the same names.
 import { box2dAdded, box2dCleared, box2dRemoved, compat, startBox2D } from '../physics/box2d/compat.js';
 import { createEngine } from '../physics/model/world.js';
-import { addParticles, clearParticles, particlesOn, removeParticles } from '../physics/drops/particles.js';
+import { addParticles, clearParticles, removeParticles } from '../physics/drops/particles.js';
 
 export const { Engine, Bodies, Body, Composite, Constraint, Vector } = compat;
 export { setNextId } from '../physics/model/ids.js';
@@ -61,10 +61,10 @@ export function worldGenerators() {
     return generators;
 }
 
-// A list holding particle drops' handles (physics/drops/particles.js, unless ?liquid=bodies): those go to the
-// liquid, the rest to the world. (Without particles the list goes through untouched.)
+// A list holding drops' handles (physics/drops/particles.js): those go to the liquid, the rest to the world. (A list
+// without drops goes through untouched.)
 function parted(things, into) {
-    if (!particlesOn || !Array.isArray(things)) return things && things.isParticle ? (into([things]), []) : things;
+    if (!Array.isArray(things)) return things && things.isParticle ? (into([things]), []) : things;
     let any = false;
     for (let i = 0; i < things.length && !any; i++) any = !!(things[i] && things[i].isParticle);
     if (!any) return things;

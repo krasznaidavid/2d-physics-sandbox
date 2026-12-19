@@ -1,39 +1,25 @@
-// The drop store (docs/particle-liquids.md, stages 2 and 3): the one way the game makes, finds, counts, pushes and
-// lists drops (the liquid and grain kinds of js/matter/drops.js). It has two backends: Box2D circle bodies in the
-// world list, and the particle solver (particles.js), for the kinds it takes, unless ?liquid=bodies. A
-// particle drop is a handle shaped like a drop body; it is not in the world list, but allDrops() has it.
+// The drop store (docs/particle-liquids.md): the one way the game makes, finds, counts, pushes and lists drops (the
+// liquid and grain kinds of js/matter/drops.js). Every drop is a particle of the liquid solver (particles.js): a
+// handle shaped like a drop body, not in the world list, but in allDrops(). (Until stage 6 they could also be Box2D
+// circle bodies, with ?liquid=bodies.)
 //
-// A drop is a body whose customMeta has isFluid (its kind in fluidKind; fuel drops also have fuel). Code that loops
-// over every body and means "and the drops too" (pushes, sweeps, the eraser) takes its list from bodiesAndDrops(), so
-// stage 3 can find it; code that wants drops alone takes allDrops().
-import { Bodies, Body, Composite, REALISTIC_DENSITY, world, worldAdd, worldVersion } from '../../core/engine.js';
-import { state } from '../../core/state.js';
+// A drop's customMeta has isFluid (its kind in fluidKind; fuel drops also have fuel). Code that loops over every body
+// and means "and the drops too" (pushes, sweeps, the eraser) takes its list from bodiesAndDrops(); code that wants
+// drops alone takes allDrops().
+import { Body, Composite, world, worldAdd, worldVersion } from '../../core/engine.js';
 import { FLUID_TYPES } from '../../matter/tables.js';
-import { recordPoseSnapshot } from '../body-utils.js';
 import { addDrag, addForce, addKick } from '../forces.js';
-import { isParticleKind, makeParticle, particleHandles, particleVersion } from './particles.js';
+import { makeParticle, particleHandles, particleVersion } from './particles.js';
 
 export const isDrop = b => !!(b && b.customMeta && b.customMeta.isFluid);
 
-// One drop (or grain) of a kind, not yet in the world. While gravity is off it hangs still in thick air, unless
-// frictionAir is given. opts.meta: more fields for its customMeta, after the usual ones; opts.snapshot false: no start
-// pose for Reset Pose (melted ice's water has none).
-export function createDrop(x, y, kind, r, frictionAir = null, opts = null) {
+// One drop (or grain) of a kind, not yet in the world. opts.meta: more fields for its customMeta, after the usual
+// ones.
+export function createDrop(x, y, kind, r, opts = null) {
     const type = FLUID_TYPES[kind];
     const meta = type.fuel ? { color: type.color, isFluid: true, fluidKind: kind, radius: r, fuel: true } : { color: type.color, isFluid: true, fluidKind: kind, radius: r };
     if (opts && opts.meta) Object.assign(meta, opts.meta);
-    if (isParticleKind(kind)) return makeParticle(x, y, kind, r, meta);
-    const p = Bodies.circle(x, y, r, {
-        restitution: type.restitution,
-        friction: type.friction,
-        frictionStatic: type.frictionStatic,
-        density: REALISTIC_DENSITY * type.density,
-        frictionAir: frictionAir !== null ? frictionAir : state.gravityEnabled ? type.frictionAir : 0.12,
-        customMeta: meta
-    });
-    if (type.alwaysAwake) p.sleepThreshold = Infinity;
-    if (!opts || opts.snapshot !== false) recordPoseSnapshot(p);
-    return p;
+    return makeParticle(x, y, kind, r, meta);
 }
 
 // Puts drops made by createDrop into the world (a list may hold other bodies too: they go in with them, in order).
