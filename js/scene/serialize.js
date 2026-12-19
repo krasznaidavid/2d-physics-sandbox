@@ -7,7 +7,8 @@ import { makeHero } from '../challenges/levels.js';
 import { recordPoseSnapshot } from '../physics/body-utils.js';
 import { createPrimitiveShape, createStrokeRigidBody } from '../physics/factories.js';
 import { Vertices } from '../physics/model/vertices.js';
-import { FLUID_TYPES, makeFluidDrop } from '../physics/fluids.js';
+import { FLUID_TYPES } from '../physics/fluids.js';
+import { createDrop } from '../physics/drops/index.js';
 import { FLAG, has } from '../matter/registry.js';
 import { MATERIALS, applyMaterial } from '../physics/materials.js';
 import { AFTER_MATERIAL_ON_LOAD, CARRIED_ON_LOAD, changing as changingOf, NEVER_SAVED, RUNTIME_KEYS, SAVED_AS } from '../matter/state.js';
@@ -343,7 +344,7 @@ export function addParts(data) {
         if (meta.isHero) {
             body = makeHero(sb.x, sb.y, meta.weight || 1); // the golden ball rolls in its own way
         } else if (meta.isFluid && FLUID_TYPES[meta.fluidKind] && sb.circleRadius) {
-            body = makeFluidDrop(sb.x, sb.y, meta.fluidKind, sb.circleRadius);
+            body = createDrop(sb.x, sb.y, meta.fluidKind, sb.circleRadius);
         } else if (meta.isStroke && Array.isArray(meta.localPoints) && meta.localPoints.length >= 2) {
             const cos = Math.cos(sb.angle);
             const sin = Math.sin(sb.angle);

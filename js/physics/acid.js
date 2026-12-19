@@ -17,7 +17,7 @@ import { state } from '../core/state.js';
 import { eatenDue, reshapeFromCells, scaleBody } from './burning.js';
 import { gridable, meltAt } from './grid.js';
 import { MATERIALS, takeAway } from './materials.js';
-import { makeFluidDrop } from './fluids.js';
+import { createDrop } from './drops/index.js';
 import { ACID_EATS } from '../matter/tables.js';
 import { retryOf, rewindGroup } from '../matter/state.js';
 import { BUDGETS, PRODUCTS } from '../matter/products.js';
@@ -189,7 +189,7 @@ function roomForSlag() {
 }
 
 function makeSlag(x, y, out) {
-    const grain = makeFluidDrop(x, y, PRODUCTS.slag, SLAG_R);
+    const grain = createDrop(x, y, PRODUCTS.slag, SLAG_R);
     grain.customMeta.derived = true;
     grain.customMeta.wasConsumed = true;
     out.push(grain);

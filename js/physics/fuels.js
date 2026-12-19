@@ -38,7 +38,8 @@ import { acidOnGrain } from './acid.js';
 import { bodyTime, wakeBody } from './body-utils.js';
 import { leaveAsh, setCinderMaker, setMelter } from './burning.js';
 import { centroidOf } from './fracture.js';
-import { checkMixFunctions, makeFluidDrop } from './fluids.js';
+import { checkMixFunctions } from './fluids.js';
+import { createDrop } from './drops/index.js';
 import { addDrag, addForce } from './forces.js';
 import { burnsInCells, burningCellsAlong, fuelLeftPx, surfaceHeat } from './grid.js';
 import { DT, boxGap, lastFireCells, upward } from './heat.js';
@@ -725,7 +726,7 @@ function makeCinder(x, y, r, vx, vy, heat, burn = 0) {
     if (cindersNow >= CINDER_CAP) return null;
     cindersNow++;
     const fuel = FUELS[CINDER];
-    const d = makeFluidDrop(x, y, CINDER, r);
+    const d = createDrop(x, y, CINDER, r);
     const m = d.customMeta;
     m.derived = true;
     m.wasConsumed = true;
@@ -1032,7 +1033,7 @@ function tarDrop(b, inside, from) {
         x = b.position.x + dx * reach + (physicsRandom() - 0.5) * w * Math.abs(dy) * 0.6;
         y = b.position.y + dy * reach + (physicsRandom() - 0.5) * h * Math.abs(dx) * 0.6;
     }
-    const d = makeFluidDrop(x, y, TAR, TAR_R);
+    const d = createDrop(x, y, TAR, TAR_R);
     const m = d.customMeta;
     m.derived = true;
     m.wasConsumed = true;

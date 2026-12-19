@@ -16,6 +16,7 @@
 import { playBurst, playFxNote } from '../audio/audio.js';
 import { noteSteam } from '../audio/fire-sound.js';
 import { Bodies, Body, Composite, REALISTIC_DENSITY, engine, world, worldAdd } from '../core/engine.js';
+import { addDrops, createDrop } from './drops/index.js';
 import { state } from '../core/state.js';
 import { FLAG, has, kindOf, tableOf } from '../matter/registry.js';
 import { TOUCH_RULES } from '../matter/pairs.js';
@@ -774,19 +775,13 @@ function meltWater(spots, area, vel) {
         const p = spots[Math.floor((k * spots.length) / count)];
         drops.push(waterDrop(p.x, p.y, { velocity: vel }));
     }
-    worldAdd(drops);
+    addDrops(drops);
 }
 
+// A drop of water from melting ice, through the drop store's factory as water. Its air stays water's own even with
+// gravity off, and it records no start pose: as it always has (changing either would be a change of behaviour).
 function waterDrop(x, y, from) {
-    const r = 4.2;
-    const d = Bodies.circle(x, y, r, {
-        restitution: 0.15,
-        friction: 0.002,
-        frictionStatic: 0,
-        density: REALISTIC_DENSITY * 0.7,
-        frictionAir: 0.008,
-        customMeta: { color: '#38bdf8', isFluid: true, fluidKind: 'water', radius: r, derived: true, wasConsumed: true }
-    });
+    const d = createDrop(x, y, 'water', 4.2, 0.008, { snapshot: false, meta: { derived: true, wasConsumed: true } });
     Body.setVelocity(d, { x: from.velocity.x, y: from.velocity.y });
     return d;
 }
@@ -802,7 +797,7 @@ function meltIce(b) {
         drops.push(waterDrop(x, y, b));
     }
     consumeBodies([b], true);
-    worldAdd(drops);
+    addDrops(drops);
     playFxNote('E5', 0.2, 90);
 }
 

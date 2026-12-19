@@ -20,7 +20,7 @@ import {
 import { FLAG, has } from '../matter/registry.js';
 import { BUDGETS } from '../matter/products.js';
 import { WORLD } from '../core/view.js';
-import { makeFluidDrop } from './fluids.js';
+import { createDrop } from './drops/index.js';
 import { DT, upward } from './heat.js';
 import { physicsRandom } from './random.js';
 
@@ -464,7 +464,7 @@ function condense(x0, y0, x1, y1, dir) {
             dew[i] -= DROP_STEAM;
             const px = (x + 0.5 + (physicsRandom() - 0.5) * 0.5) * CELL;
             const py = (y + 0.5 - dir * 0.15) * CELL;
-            const drop = makeFluidDrop(px, py, 'water', DRIP_R);
+            const drop = createDrop(px, py, 'water', DRIP_R);
             Object.assign(drop.customMeta, { derived: true, wasConsumed: true, dewDrop: true });
             fresh.push(drop);
         }

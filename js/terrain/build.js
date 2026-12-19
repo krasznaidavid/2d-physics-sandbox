@@ -6,7 +6,8 @@ import { Bodies, Body, Composite, Constraint, REALISTIC_DENSITY, world } from '.
 import { state } from '../core/state.js';
 import { recordPoseSnapshot } from '../physics/body-utils.js';
 import { createPrimitiveShape, createStrokeRigidBody } from '../physics/factories.js';
-import { FLUID_TYPES, makeFluidDrop } from '../physics/fluids.js';
+import { FLUID_TYPES } from '../physics/fluids.js';
+import { createDrop } from '../physics/drops/index.js';
 import { MATERIALS, applyMaterial } from '../physics/materials.js';
 import { GROUND_HALF, surfaceAt, tunnelHollow, tunnelPieces } from './generate.js';
 import { applySurface, surfaceColor } from './surfaces.js';
@@ -475,7 +476,7 @@ export function buildTerrain(plan, surface) {
     if (grains.length + water.length > 0 && fluidsInWorld() > WORLD_FLUID_LIMIT) {
         note = 'The world already holds a lot of water and sand, so this one comes dry';
     } else {
-        drops = [...grains, ...water].map(p => makeFluidDrop(p.x, p.y, p.kind, dropRadius(p.kind)));
+        drops = [...grains, ...water].map(p => createDrop(p.x, p.y, p.kind, dropRadius(p.kind)));
         if (plan.partial) note = 'Big ponds are only partly filled, to keep the game smooth';
     }
     const bridge = plan.bridge ? buildBridge(plan.bridge) : null;

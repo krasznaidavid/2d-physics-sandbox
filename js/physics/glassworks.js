@@ -32,7 +32,7 @@ import { BUDGETS } from '../matter/products.js';
 import { burstSparks, consumeBodies } from '../toys/common.js';
 import { bodyTime } from './body-utils.js';
 import { eatenDue, reshapeFromCells, scaleBody } from './burning.js';
-import { makeFluidDrop } from './fluids.js';
+import { createDrop } from './drops/index.js';
 import { BREAK_STYLES, attachRough, centroidOf, polyArea } from './fracture.js';
 import { emitGas } from './gas.js';
 import { DT, thicknessOf } from './heat.js';
@@ -216,7 +216,7 @@ function sandTick(b, meta) {
 }
 
 function moltenDrop(x, y, r, heat) {
-    const drop = makeFluidDrop(x, y, MOLTEN_GLASS, r);
+    const drop = createDrop(x, y, MOLTEN_GLASS, r);
     Object.assign(drop.customMeta, { derived: true, wasConsumed: true, heat });
     madeDrops++;
     return drop;

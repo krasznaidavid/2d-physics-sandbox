@@ -21,7 +21,7 @@ import { state } from '../core/state.js';
 import { burstSparks, consumeBodies } from '../toys/common.js';
 import { recordPoseSnapshot, wakeBody } from './body-utils.js';
 import { createStrokeRigidBody } from './factories.js';
-import { makeFluidDrop } from './fluids.js';
+import { createDrop } from './drops/index.js';
 import { addKick } from './forces.js';
 import {
     BREAK_STYLES, attachRough, breakDebris, breakPattern, cells, centroidOf, clipHalf, fractureBody, longAxis, pieceMeta, piecesOf, polyArea, rng
@@ -285,7 +285,7 @@ function spawnAsh(b, inside, out = fresh) {
         x = b.position.x + ux * reach + (physicsRandom() - 0.5) * w * Math.abs(uy) * 0.8;
         y = b.position.y + uy * reach + (physicsRandom() - 0.5) * h * Math.abs(ux) * 0.8;
     }
-    const grain = makeFluidDrop(x, y, 'ash', ASH_R);
+    const grain = createDrop(x, y, 'ash', ASH_R);
     const m = grain.customMeta;
     m.derived = true;
     m.wasConsumed = true;
