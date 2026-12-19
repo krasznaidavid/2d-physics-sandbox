@@ -14,7 +14,9 @@ that liquids behave like liquids, cost less, and can be many more.
   results are under "Stage 0 results" below.
 - **Stage 1 done, and its gate passed:** Box2D bodies in the liquid, on the page `dev/liquidbodies.html`, with
   `check()`. The user looked and chose **LiquidFun's own settings** over stage 1's firmer trial ones, accepting that
-  deep water squeezes and splashes are lively (see "Stage 1 results"). Stage 2 is next.
+  deep water squeezes and splashes are lively (see "Stage 1 results").
+- **Stage 2 done:** the drop store `js/physics/drops/`, on bodies, with every check unchanged (see "Stage 2
+  results"). Stage 3 is next.
 - **Nothing in the game uses it.**
 
 ## Why, and what the prototype showed
@@ -432,6 +434,67 @@ settings chosen (above).
   and drawlab all `[]`. `namechecks.py` counts no new name tests. A step no slower.
 - Anything that cannot stay bit-equal (an order of random draws, the air-drag bug) is listed as a named change and
   left out until the user says.
+
+#### Stage 2 results (2026-12-19)
+
+Done on the branch `drop-store`, with no change in behaviour: every check below ran on each part.
+
+**The store**, `js/physics/drops/index.js`, has the body backend only.
+- `createDrop` and `addDrops` make drops and put them in the world. `makeFluidDrop` stays as `createDrop`'s name
+  in `fluids.js`, for the dev labs.
+- `allDrops`, `countDrops` and `dropsNear` find drops. `allDrops` is the world's drops in the world's order, kept
+  until the world changes.
+- `bodiesAndDrops` is the whole list, for loops that mean drops too. `isDrop` tests a body.
+- `setDropVelocity`, `pushDrop`, `kickDrop`, `dragDrop` and `moveDrop` are the writes.
+
+**What moved onto it:**
+- **Making drops:** every place that makes a drop now does it through `createDrop`: the brush, dispensers, holes,
+  ash, cinders, tar, slag, sour water, dew, molten glass, saves, terrain, presets and melted ice. Melted ice's
+  `waterDrop` no longer builds its own circle. It keeps its two old quirks, water's own air drag with gravity off
+  and no start pose, because changing them would change behaviour. Each is a small named change for stage 3, if
+  wanted.
+- **Putting them in the world:** lists of new drops go in through `addDrops`. An empty list still counts as a
+  world change, as before.
+- **Finding and counting:** the renderer's droplets, the dispensers' and terrain's caps, the dew count, the acid
+  and lava scans, and Select's puddle read `allDrops` and `countDrops`.
+- **Whole-world loops:** 61 of the 84 now say what they mean. Loops that visit drops along with other bodies
+  (saves, Rewind, undo, the gravity toggle, Pulse, Reset Pose, point queries, holes, blasts, the list the toys get
+  each step) call `bodiesAndDrops()`. The whirl's hot-drop loop calls `allDrops()`. The rest are about solids and
+  never see a drop.
+- **Pushes:** the ones that only ever touch drops (tar sticking, powder erupting, burning oil thrown, slag lifted
+  by hydrogen) use the store's writes.
+
+**Left where it is, for stage 3:**
+- Removal stays in `consumeBodies` (`toys/common.js`), the one place bodies and drops are used up. The store can't
+  import it, because that would make an import cycle through `collisions.js`. Stage 3 branches there per item,
+  with `isDrop`.
+- Generic pushes (fans, wells, holes, blasts, portals, grabbing) go through `forces.js` or Box2D on any body.
+  Splitting them into "solids, then `dropsNear`" would change the order of visits, so they wait for stage 3,
+  when each one gets its particle path anyway.
+- `body-utils.js`'s wake loops stay as they are, because the store imports that file.
+
+**Checks:**
+- holelab `check()` and `checkLevels()`, firelab, eleclab, mattercheck, `checkSolutions()` and drawlab: all
+  `[]`.
+- rewindlab: no errors, 21 clean and 57 same continuations, with only `preset:cradle` unexplained. That is the
+  same as before stage 2.
+- `namechecks.py`: 63 name tests in 21 files, the same as before.
+- **One bug, found and fixed on the way:** the dispensers' count of live drops was made a constant, but they add
+  to it as they pour. Rewind's dispenser scene caught it.
+- **Speed:** the physics step was timed on the bench scenes, old code and new in turns in the same page, nine
+  rounds of 600 steps. Medians in ms a step, before then after:
+
+  | Scene | Before | After |
+  |---|---|---|
+  | deepPool | 1.11 | 1.15 |
+  | threeKinds | 0.94 | 0.95 |
+  | pool | 0.38 | 0.36 |
+  | pour | 0.30 | 0.31 |
+  | pile | 0.54 | 0.54 |
+  | holeGround | 0.32 | 0.32 |
+
+  The run before this one had deepPool the other way round (1.08 before, 1.05 after). So the step is no slower
+  within the noise, which is about 4%.
 
 ### Stage 3: water as particles. Large. The first named change.
 

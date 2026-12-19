@@ -39,7 +39,7 @@ import { bodyTime, wakeBody } from './body-utils.js';
 import { leaveAsh, setCinderMaker, setMelter } from './burning.js';
 import { centroidOf } from './fracture.js';
 import { checkMixFunctions } from './fluids.js';
-import { addDrops, createDrop } from './drops/index.js';
+import { addDrops, createDrop, dragDrop, pushDrop, setDropVelocity } from './drops/index.js';
 import { addDrag, addForce } from './forces.js';
 import { burnsInCells, burningCellsAlong, fuelLeftPx, surfaceHeat } from './grid.js';
 import { DT, boxGap, lastFireCells, upward } from './heat.js';
@@ -337,8 +337,8 @@ function stick(d, o, contact) {
     ny /= len;
     const g = engine.gravity;
     const pull = d.mass * Math.hypot(g.x, g.y) * g.scale * STICK;
-    addForce(d, nx * pull, ny * pull);
-    addDrag(d, TAR_HOLD);
+    pushDrop(d, nx * pull, ny * pull);
+    dragDrop(d, TAR_HOLD);
     if (o.isStatic) return;
     addForce(o, -nx * pull, -ny * pull);
     addDrag(o, 1 - Math.min(0.1, (TAR_DRAG * d.mass) / o.mass));
@@ -652,7 +652,7 @@ function erupt(b, burst, crowd) {
     const uy = u ? (u.vertical ? u.up : 0) : 0;
     const lift = u ? ERUPT_UP + ERUPT_MORE * rush * (0.4 + 0.6 * physicsRandom()) : 0;
     const out = ERUPT_OUT * (u ? 0.3 + 0.7 * rush : 1) * (0.3 + 0.7 * physicsRandom());
-    Body.setVelocity(b, { x: b.velocity.x + ux * lift + ox * out, y: b.velocity.y + uy * lift + oy * out });
+    setDropVelocity(b, b.velocity.x + ux * lift + ox * out, b.velocity.y + uy * lift + oy * out);
 }
 
 function burnDrop(b, meta, fuel, i) {
@@ -821,7 +821,7 @@ function throwOil(oil, k) {
     const uy = u.vertical ? u.up : 0;
     const lift = SPIT_UP * (1 + physicsRandom()) * k;
     const side = (physicsRandom() - 0.5) * SPIT_SIDE * k;
-    Body.setVelocity(oil, { x: oil.velocity.x + ux * lift - uy * side, y: oil.velocity.y + uy * lift + ux * side });
+    setDropVelocity(oil, oil.velocity.x + ux * lift - uy * side, oil.velocity.y + uy * lift + ux * side);
     wakeBody(oil);
     const meta = oil.customMeta;
     if (meta.burning) meta.flare = FLARE;

@@ -17,7 +17,7 @@ import { state } from '../core/state.js';
 import { eatenDue, reshapeFromCells, scaleBody } from './burning.js';
 import { gridable, meltAt } from './grid.js';
 import { MATERIALS, takeAway } from './materials.js';
-import { addDrops, createDrop } from './drops/index.js';
+import { addDrops, createDrop, setDropVelocity } from './drops/index.js';
 import { ACID_EATS } from '../matter/tables.js';
 import { retryOf, rewindGroup } from '../matter/state.js';
 import { BUDGETS, PRODUCTS } from '../matter/products.js';
@@ -217,10 +217,7 @@ function liftSlag() {
             // (aside is along the surface the grain lies on: across the way up)
             const sx = up ? (up.vertical ? Math.sign(dx) || 1 : 0) : dx / d;
             const sy = up ? (up.vertical ? 0 : Math.sign(dy) || 1) : dy / d;
-            Body.setVelocity(grain, {
-                x: grain.velocity.x + (ux * lift + sx * side) * power,
-                y: grain.velocity.y + (uy * lift + sy * side) * power
-            });
+            setDropVelocity(grain, grain.velocity.x + (ux * lift + sx * side) * power, grain.velocity.y + (uy * lift + sy * side) * power);
             break;
         }
     }
