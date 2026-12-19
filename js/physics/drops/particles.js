@@ -34,7 +34,9 @@ const KINDS = {
     // (mass: the kind's density against water's, js/matter/drops.js: acid 0.8 to water's 0.7)
     acid: { index: 1, mass: 0.8 / 0.7, viscous: 0, tensile: false, powder: false },
     // (oil 0.55: lighter than water, so it floats; a little thick)
-    oil: { index: 2, mass: 0.55 / 0.7, viscous: 0.1, tensile: false, powder: false }
+    oil: { index: 2, mass: 0.55 / 0.7, viscous: 0.1, tensile: false, powder: false },
+    // (lava 1.8: it sinks under them all; thick, as the liquid lab tuned it)
+    lava: { index: 3, mass: 1.8 / 0.7, viscous: 0.35, tensile: false, powder: false }
 };
 export const isParticleKind = kind => particlesOn && KINDS[kind] !== undefined;
 
@@ -89,6 +91,7 @@ export const particleCount = () => handles.length;
 
 // A drop of a particle kind, not yet in the world: its handle (createDrop's answer for such a kind)
 export function makeParticle(x, y, kind, r, meta) {
+    const t = FLUID_TYPES[kind] || FLUID_TYPES.water;
     const h = {
         id: nextHandleId++, type: 'body', isParticle: true, kind,
         position: { x, y }, positionPrev: { x, y }, velocity: { x: 0, y: 0 }, speed: 0,
@@ -97,6 +100,8 @@ export function makeParticle(x, y, kind, r, meta) {
         force: { x: 0, y: 0 }, torque: 0, deltaTime: STEP_MS, timeScale: 1,
         isStatic: false, isSensor: false, isSleeping: false, vertices: [], parts: null,
         bounds: { min: { x, y }, max: { x, y } }, collisionFilter: { group: 0, category: 1, mask: 0xFFFFFFFF },
+        // (the kind's, as a body drop has them: what it turns into takes them on, as a pebble of lava its air)
+        frictionAir: t.frictionAir, friction: t.friction, restitution: t.restitution, density: t.density,
         customMeta: meta, _pid: -1, _i: -1
     };
     h.parts = [h];

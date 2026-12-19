@@ -591,7 +591,14 @@ void lq_solve(f32 dt) {
             if (s == 0) continue;
             f32 f = minf(s * bw[c], 1), ux, uy;
             surfaceSpeed(body, x[a], y[a], &ux, &uy);
-            f32 dvx = -f * (vx[a] - ux), dvy = -f * (vy[a] - uy), m = kMass[k] * dropMass;
+            // (shared with the body by their masses, as the pressure is: a light body among heavy drops given the
+            // drop's whole change at once was thrown faster each sub-step, lava with it)
+            f32 dvx = -f * (vx[a] - ux), dvy = -f * (vy[a] - uy), invBody = body >= 0 && body < bodies ? bInvM[body] : 0;
+            if (invBody > 0) {
+                f32 share = kInvMass[k] / (kInvMass[k] + invBody);
+                dvx *= share; dvy *= share;
+            }
+            f32 m = kMass[k] * dropMass;
             vx[a] += dvx; vy[a] += dvy;
             pushBody(body, -m * dvx, -m * dvy, x[a], y[a]);
         }
