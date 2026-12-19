@@ -772,6 +772,20 @@ there carries nothing while the wet ends pass a trickle. With acid poured over i
 back to the battery through in about 2 s and the lamp goes out; with body drops it ate slower and the lamp was nearly
 out (0.0027 A) at 6 s. That is particle acid's bite (stage 4), not the cable's.
 
+**On main (`169f5bf`), a save with turned drops wouldn't load.** The old game's drops were Box2D circles and turned
+as they rolled, so its saves give them angles; `Body.setAngle` on a particle's handle (no corners, no axes) threw, and
+any scene saved before with liquid in it would not open. Every `Body` function of `box2d/compat.js` now takes a drop:
+a turn only moves it round the point turned about (its angle stays 0), a scale only moves it, and a spin, a fixed
+state, corners, parts or a new centre leave it as it is. One place, so a load, paste, duplicate, the editor's load,
+a shared scene, the Select tool's turn and scale and the rest are all covered. firelab's `old-drops` writes such a
+save itself (water, sand and lava, turned, with an old body's settings and a group, then turned and scaled as a group
+at 2 s): it threw as `bigwood` did before the fix, and loads after it. The fire baseline gained it and the four
+`big*` scenes (`dev/lab/bigwood.json`), which had none with particles; they catch as they did with body drops (wood by
+5 s, rubber and paper by 2 s, coal not within 10 s either way). Every lab is unchanged by the fix; rewindlab: no
+errors in 247 scenes. `acid-gate` is listed unexplained since the particles because it now comes back whole: the
+bodies end 0 px apart and only the acid's fumes differ (Rewind keeps the gas every few snapshots); with body drops
+the acid's strength didn't come back, so it never counted as clean.
+
 **The body backend, deleted.** `createDrop` makes only particles; `?liquid=bodies` is gone, and with it the body
 drops' rolling resistance in `box2d/body.js` and `createDrop`'s frictionAir argument (particles never read it). Every
 lab is unchanged by it.

@@ -6,6 +6,11 @@
 //   the change on to the body's Box2D body (body.js)
 // - box2dAdded, box2dRemoved and box2dCleared, called by worldAdd, worldRemove and worldClear, give what
 //   comes into the world a Box2D body or joint and take it away from what leaves
+// A drop (a particle's handle, drops/particles.js) is no Box2D body and has no corners: a move or a new speed goes
+// to the liquid solver; turning one only moves it round the point turned about (a drop is round, its angle stays 0);
+// a scale only moves it; and what would make it fixed or give it a shape (setStatic, setVertices, setParts,
+// setCentre) leaves it as it is. So a save of the old game's drops (Box2D circles, turned as they rolled), a Select
+// turn or scale of a group with drops in it, and the rest, can hand a drop to any of these.
 import {
     destroyBody, passOnInertia, passOnMass, passOnSpin, passOnSurfaceSpeed, passOnTransform, passOnType, passOnVelocity, rebuildBody,
     realizeBody
@@ -35,6 +40,7 @@ Object.assign(Body, {
         if (updateVelocity) passOnVelocity(body);
     },
     setAngle(body, angle, updateVelocity) {
+        if (body.isParticle) return;
         ModelBody.setAngle(body, angle, updateVelocity);
         passOnTransform(body);
         if (updateVelocity) passOnSpin(body);
@@ -46,6 +52,12 @@ Object.assign(Body, {
         if (updateVelocity) passOnVelocity(body);
     },
     rotate(body, rotation, point, updateVelocity) {
+        if (body.isParticle) {
+            if (!point) return;
+            const c = Math.cos(rotation), s = Math.sin(rotation);
+            const dx = body.position.x - point.x, dy = body.position.y - point.y;
+            return Body.setPosition(body, { x: point.x + (dx * c - dy * s), y: point.y + (dx * s + dy * c) }, updateVelocity);
+        }
         ModelBody.rotate(body, rotation, point, updateVelocity);
         passOnTransform(body);
         if (updateVelocity) {
@@ -71,14 +83,17 @@ Object.assign(Body, {
         passOnSurfaceSpeed(body);
     },
     setAngularVelocity(body, velocity) {
+        if (body.isParticle) return;
         ModelBody.setAngularVelocity(body, velocity);
         passOnSpin(body);
     },
     setAngularSpeed(body, speed) {
+        if (body.isParticle) return;
         ModelBody.setAngularSpeed(body, speed);
         passOnSpin(body);
     },
     setStatic(body, isStatic) {
+        if (body.isParticle) return;
         ModelBody.setStatic(body, isStatic);
         passOnType(body);
     },
@@ -95,18 +110,26 @@ Object.assign(Body, {
         passOnInertia(body);
     },
     scale(body, scaleX, scaleY, point) {
+        if (body.isParticle) {
+            if (!point) return;
+            const p = { x: point.x + (body.position.x - point.x) * scaleX, y: point.y + (body.position.y - point.y) * scaleY };
+            return Body.setPosition(body, p);
+        }
         ModelBody.scale(body, scaleX, scaleY, point);
         rebuildBody(body);
     },
     setVertices(body, vertices) {
+        if (body.isParticle) return;
         ModelBody.setVertices(body, vertices);
         rebuildBody(body);
     },
     setParts(body, parts, autoHull) {
+        if (body.isParticle) return;
         ModelBody.setParts(body, parts, autoHull);
         rebuildBody(body);
     },
     setCentre(body, centre, relative) {
+        if (body.isParticle) return;
         ModelBody.setCentre(body, centre, relative);
         rebuildBody(body);
     }
