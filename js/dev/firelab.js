@@ -36,6 +36,7 @@ import { FINGERPRINT } from '../matter/state.js';
 import { physicsStep } from '../loop.js';
 import { createPrimitiveShape, createStrokeRigidBody } from '../physics/factories.js';
 import { makeFluidDrop } from '../physics/fluids.js';
+import { allDrops } from '../physics/drops/index.js';
 import { gasStats, gasTotals } from '../physics/gas.js';
 import { burningDropCounts } from '../physics/fuels.js';
 import { MATERIALS, applyMaterial, burningBodies, burningDrops, heatBody } from '../physics/materials.js';
@@ -289,6 +290,44 @@ export const SCENES = {
             for (const d of data.bodies) if (d.meta && d.meta.material === 'wood') Object.assign(d.meta, { material: 'paper', color: '#f3ecd8' });
             deserializeScene(data);
             return { events: [{ at: 0, what: 'the lava in the save falls on the block', run() {} }] };
+        }
+    },
+    'old-drops': {
+        about: "a save as the game before particle drops wrote one (its drops Box2D circles, turned as they rolled): 160 water drops and 120 grains of sand in a stone tub and 24 lava drops on a wooden block, each saved turned, half with an old body's exact settings and a group; at 2 s all of them turned and scaled about the tub's middle, as the Select tool does a group, and one set fixed, turned and spun (a drop takes none of it). Loading it must not throw (it did on 169f5bf)",
+        build() {
+            const saved = (x, y, kind, color, r, i) => ({
+                x, y, angle: Math.round((((i * 2.399) % 6.283) - 3.1416) * 1000) / 1000, isStatic: false,
+                restitution: kind === 'sand' ? 0.05 : 0.15, friction: kind === 'sand' ? 0.75 : 0.002, group: i % 4 === 0 ? -7 : 0,
+                circleRadius: r, ...(i % 2 ? { frictionStatic: 0.5, slop: 0.05 } : {}),
+                meta: { color, isFluid: true, fluidKind: kind, radius: r }
+            });
+            const bodies = [];
+            for (let i = 0; i < 160; i++) bodies.push(saved(640 + (i % 20) * 9, FLOOR - 8 - Math.floor(i / 20) * 9, 'water', '#38bdf8', 4.2, i));
+            for (let i = 0; i < 120; i++) bodies.push(saved(642 + (i % 20) * 8, FLOOR - 90 - Math.floor(i / 20) * 8, 'sand', '#fbbf24', 3.64, i));
+            for (let i = 0; i < 24; i++) bodies.push(saved(1160 + (i % 8) * 10, FLOOR - 70 - Math.floor(i / 8) * 10, 'lava', '#f97316', 4.76, i));
+            deserializeScene({ version: 3, frame: 'world', exact: true, floorEnabled: true, jellies: [], thrusters: [], attractors: [], portals: [], bodies, constraints: [] });
+            box(630, FLOOR - 70, 12, 140, 'stone', true);
+            box(830, FLOOR - 70, 12, 140, 'stone', true);
+            box(1195, FLOOR - 25, 120, 50, 'wood');
+            return {
+                events: [{
+                    at: 2, what: 'every drop turned 0.05 rad and scaled 1.02 about (730, 820); one drop set fixed, turned and spun',
+                    run() {
+                        const drops = allDrops();
+                        const mid = { x: 730, y: 820 };
+                        for (const d of drops) {
+                            Body.rotate(d, 0.05, mid);
+                            Body.scale(d, 1.02, 1.02, mid);
+                        }
+                        const one = drops[0];
+                        if (one) {
+                            Body.setStatic(one, true);
+                            Body.setAngle(one, 1);
+                            Body.setAngularVelocity(one, 0.3);
+                        }
+                    }
+                }]
+            };
         }
     },
     campfire: {
