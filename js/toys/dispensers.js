@@ -32,7 +32,7 @@ const SPREAD = 0.05; // radians either way a liquid's drop leaves at...
 const GRAIN_SPREAD = 0.12; // ...and a grain's
 const STEP_RATE = 60; // physics steps a second: the rate is drops a second
 const MOST_PER_STEP = 2; // even a rate set past the sliders' limit can't flood one step
-const MOST_LIVE = 1500; // dispensed drops in the world at once: past this every dispenser waits
+const MOST_LIVE = 5000; // dispensed drops in the world at once: past this every dispenser waits
 const STREAM = 10; // newest drops a dispenser keeps for its pour's look
 
 // What each setting may be: the panel's sliders, and what a level may fix (editor/level.js)

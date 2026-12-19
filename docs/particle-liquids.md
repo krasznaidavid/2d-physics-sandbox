@@ -21,9 +21,10 @@ that liquids behave like liquids, cost less, and can be many more.
   R0): water (stage 3), acid, oil, lava, tar and molten glass (stage 4), and sand, gunpowder, ash, slag and cinders
   (stage 5, its gate passed) are particles. See "Stage 3 results" to "Stage 5 results", and the merge under "Stage 6
   results".
-- **Stage 6 partly done:** the body drops and `?liquid=` are deleted, the README is brought up to date, and the
-  caps are measured on the PC and the phone. **Waiting on the user:** how many drops to aim for (the caps), and with
-  it the Benchmarks' drop counts. The still-pool skip is not built: see "Stage 6 results".
+- **Stage 6 done** (on `liquids-merge`, waiting for main to take it): the body drops and `?liquid=` are deleted,
+  the caps raised to the 5,000 drops the user chose (the PC first), the Benchmarks' Liquid Flood made 5,000 drops,
+  the README brought up to date. The still-pool skip is not built: see "Stage 6 results". Open: the three Rewind gaps
+  with drops (`acid-gate`, `elec-pool`, `elec-acid`).
 
 ## Why, and what the prototype showed
 
@@ -790,9 +791,24 @@ their contacts are solved four passes in two sub-steps of their own. The caps to
 350 a landscape and none past 1,500 in the world, a level's pour at most 400) were set for body drops, which cost
 about ten times as much on the phone (stage 0).
 
-**Still to decide (the user):** the caps, from the table above, and with them the Benchmarks' drop counts. Rewind
-needs no fewer snapshots up to about 5,000 drops (36 MB). The still-pool skip waits on that choice: at today's caps
-the phone has room without it.
+**The caps, chosen: 5,000 drops, the PC first** (the user, 2026-12-19). On the PC 5,000 drops of water cost 2.3 ms a
+step and of sand 4.4 ms, with room to spare; on the phone the physics alone takes a whole frame at that count, so a
+world that full goes into slow motion there (about 2,500 drops of water, or 1,000 grains, still run at 60 frames a
+second). Rewind keeps its 10 seconds: 36 MB at 5,000 drops.
+- Dispensers: at most 5,000 dispensed drops live (was 1,500).
+- Terrain: a landscape brings at most 1,000 drops, 400 of them loose grains (was 350 and 150), and comes dry once the
+  world holds over 4,000 (was 1,500), so a landscape brought then leaves it near 5,000. Played wide (3,200 px), Ice
+  Lake and Mountains now bring about 965 drops (their ponds still not quite full), Dunes 543 (300 grains), Hills 464.
+  The eight levels built on terrain are unchanged: their ponds fitted before.
+- A level's pour: the editor's slider goes up to 1,000 drops (was 400). No level is changed by it.
+- Not raised: a white hole spits at most 150 drops at once (a burst, not a world), and the workshop draws the current
+  through at most 600 live drops (a look, not the physics).
+- The Benchmarks' Liquid Flood is about 5,000 drops of water now (4,884: the block over the ramp made bigger, and a
+  second over the crates), so it measures what the game aims for. On the PC its physics takes 2.3 ms a step and its
+  drawing 1.6 ms a frame on the graphics card (3.5 ms on the canvas). Its results before 2026-12-19 were of about
+  1,500 drops and don't compare.
+- The still-pool skip is not built: the PC has room at 5,000, and the user put the PC first. It is the next step if
+  the phone at full caps matters later.
 
 ## Checks, in one place
 

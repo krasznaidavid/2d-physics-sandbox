@@ -422,7 +422,8 @@ sub-folder, open both versions as `<iframe>`s in one page and call `simTimes` on
   The Stress tests are big scenes for seeing how the game holds up (the same every time):
   - **Shape Avalanche**: about 500 mixed shapes rain over three rows of pegs and pile up.
   - **Brick Pyramid**: 465 bricks, 30 rows high, and a cannonball that rolls off a ramp into its side.
-  - **Liquid Flood**: about 1,500 drops of water pour down a ramp into a pool of wooden crates.
+  - **Liquid Flood**: about 5,000 drops of water, the most the game aims for: one block pours down a ramp into a
+    pool of wooden crates, another falls on the crates from above.
   - **Water, Lava & Sand**: about 2,000 drops fall into one funnel; the lava boils the water into steam and stone.
   - **Rope Curtain**: 26 ropes of 44 beads, and a wrecking ball on a rod that swings through them.
   - **Jelly Pile**: 48 jellies squeeze through a funnel.
@@ -561,7 +562,7 @@ since the world is wide; "Play upright anyway" carries on. The menus work either
   when knocked; a liquid leaves the nozzle as one jet, grains as a trickle. A light on the tank shows green while
   it pours, amber while it waits for physics and red once empty. While placing one, a dotted arc shows where the
   stream will go. With sound on, a pour trickles (water bright, oil thicker, lava a deep glug, sand a dry hiss).
-  At most 1500 dispensed drops are in the world at once: past that, dispensers wait.
+  At most 5,000 dispensed drops are in the world at once: past that, dispensers wait.
 - **Portals**: click twice for a linked orange and blue pair. Things come out at the speed they went in, jellies in one piece. The grab tool moves either end.
 - **Note blocks**: static bars that play a note when hit. Pitch follows the height on screen, or pick one.
 - **Acid and lava**: fluids that melt anything that moves. Walls, jelly and the challenge ball are safe. Things made
@@ -653,8 +654,8 @@ In the panel:
   hump, either way). **Tunnel** cuts a tunnel through Mountains and under a Volcano (on by default).
 - **Fill width** lays the chosen kind across the whole world in one click.
 
-One landscape brings at most 350 drops, 150 of them loose sand, and at most 25 loose props. A pond too big for that fills from the bottom up and stops lower (an ice
-lake's slab comes down with it), and a toast says so. Once the world holds over 1500 drops, new terrain comes
+One landscape brings at most 1,000 drops, 400 of them loose sand, and at most 25 loose props. A pond too big for that fills from the bottom up and stops lower (an ice
+lake's slab comes down with it), and a toast says so. Once the world holds over 4,000 drops, new terrain comes
 dry.
 
 The ground takes heat like its material does (wooden ground burns, snow melts) but doesn't pass it on: a

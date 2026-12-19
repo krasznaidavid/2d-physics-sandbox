@@ -21,9 +21,9 @@ const SLAB_THICKNESS = 12;
 
 // A landscape brings at most this many drops, and none once the world already
 // holds a lot of fluid
-export const TERRAIN_DROP_BUDGET = 350;
-const GRAIN_BUDGET = 150; // of those, loose sand grains
-const WORLD_FLUID_LIMIT = 1500;
+export const TERRAIN_DROP_BUDGET = 1000;
+const GRAIN_BUDGET = 400; // of those, loose sand grains
+const WORLD_FLUID_LIMIT = 4000; // (so a landscape brought past this leaves the world near the game's 5,000)
 const BASE_SIZE = 14; // drops are sized like the liquid tool's at the default brush size (as kit.pool does)
 const PROP_BUDGET = 25; // loose props (rocks, crates, TNT, glass) per landscape
 const STRIP_THICKNESS = 10; // snow and rubber strips

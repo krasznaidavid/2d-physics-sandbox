@@ -76,14 +76,16 @@ export const STRESS_PRESETS = {
             return bodies;
         }
     },
-    // A block of about 1,500 water drops hangs over a ramp; it pours down past a wall into a pool of wooden crates
+    // About 5,000 water drops, the most the game aims for: a block hangs over a ramp and pours down past a wall into
+    // a pool of wooden crates, and a second falls on the crates from above
     flood: {
-        toast: 'Loaded Liquid Flood: about 1,500 drops of water. Turn on gravity!',
+        toast: 'Loaded Liquid Flood: about 5,000 drops of water. Turn on gravity!',
         build() {
             const bodies = [
                 wall([[40, 420], [800, 640]]),
                 wall([[742, 720], [742, FLOOR]]),
-                ...K.pool(80, 110, 640, 340, 'water')
+                ...K.pool(60, 40, 700, 340, 'water'),
+                ...K.pool(840, 40, 1540, 340, 'water')
             ];
             for (let i = 0; i < 12; i++) bodies.push(K.block(800 + (i % 6) * 125, FLOOR - 22 - Math.floor(i / 6) * 46, 52, 40, 'wood'));
             return bodies;
