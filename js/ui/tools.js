@@ -143,7 +143,7 @@ export const TOOL_META = {
     },
     pulley: {
         title: 'Pulley',
-        desc: 'Click to place a wheel: fixed in the air or on something fixed, riding on something loose. Drag from one thing (or empty space) across the wheels to another to thread a rope over them, on the side of each wheel you pass. A wheel riding on a load halves the pull it needs.',
+        desc: 'Click to place a wheel: fixed in the air or on something fixed, riding on something loose. Drag from one thing (or empty space) to pull a rope out: pull it round a wheel and it wraps the way you go round, pull back and it comes off. Let go on another thing to tie it. Drag the end of a rope to tie it again. A wheel riding on a load halves the pull it needs.',
         cursor: 'crosshair'
     },
     portal: {

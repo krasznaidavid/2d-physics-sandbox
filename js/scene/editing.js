@@ -241,6 +241,24 @@ function restoreDeleted(deleted) {
     wakeAllBodies();
 }
 
+// A rope taken hold of and tied again (tools/pulley.js): rope goes into the world in old's place, as one undo
+// step. Undo takes rope out and puts old back; Redo the other way. In a level it is the piece old was (the step
+// carries old's stroke, so no piece is spent, refunded or cost again); pulleyAction is the drag that would make
+// rope, for the recorder (which passes by the step whose rope is gone: dev/levelai/actions.js).
+export function replaceRope(old, rope, pulleyAction) {
+    const h = state.actionHistory;
+    let made = null;
+    for (let i = h.length - 1; i >= 0 && !made; i--) if ((h[i].constraints || []).includes(old)) made = h[i];
+    const deleted = { bodies: [], constraints: [old], jellyGroups: [], thrusters: [] };
+    removeDeleted(deleted);
+    worldAdd(rope);
+    const entry = { bodies: [], constraints: [rope], deleted, pulleyAction };
+    if (made && made.challengeStroke) entry.challengeStroke = made.challengeStroke;
+    h.push(entry);
+    for (const b of [old.bodyA, old.bodyB, rope.bodyA, rope.bodyB]) if (b) wakeBody(b);
+    autoSaveScene();
+}
+
 export function eraseAtPoint(pt) {
     const radius = Math.max(14, state.brushSize);
 

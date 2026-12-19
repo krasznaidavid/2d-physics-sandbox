@@ -256,10 +256,9 @@ The hand is in no replay and no lab scene, so `holdOnRopes` may use the path's d
 One tool, **Pulley**, under More tools, in the sandbox and so in the level editor:
 
 - **Click:** a wheel there (fixed on empty space or on something fixed, pinned on something loose).
-- **Drag:** a rope. Press on a body (or on empty space, for a fixed tie), drag across the wheels it should run
-  over, let go on a body (or empty space). Each wheel the drag crosses is threaded in turn, on the side of its
-  middle the drag passed. While dragging, the rope is shown taut along the path so far. A drag that crossed no
-  wheel makes nothing and says why.
+- **Drag:** a rope. Press on a body (or on empty space, for a fixed tie), pull it round the wheels it should run
+  over, let go on a body (or empty space). A rope over no wheel makes nothing and says why. How the hand's rope
+  is read changed on 2026-12-19, after play: see 5b.
 - **Its panel:** the wheel's size, what the rope is made of, Breakable. (Stage 2 shows the wheel's size only: a
   control that does nothing would mislead. Breakable comes with stage 3, which makes a rope snap by its pull; wood
   with stage 4, which makes it burn; metal with stage 6, which makes it a wire. Each adds its control to the panel,
@@ -271,6 +270,43 @@ One tool, **Pulley**, under More tools, in the sandbox and so in the level edito
   its rods.
 - **The level AI** (`js/dev/levelai/actions.js`) records a wheel as a click and a rope as a path, the two kinds of
   action it already knows.
+
+### 5b. The rope in the hand (2026-12-19, after play)
+
+As first built, a drag kept its whole path and every wheel the path came near was threaded, on the side of the
+wheel's middle the path passed. In play that was hard to steer: a few pixels decided the side, the side could only
+be changed by starting again, and a wheel once crossed stayed crossed. Now (`js/tools/pulley.js`):
+
+- **A taut string.** While it is dragged by hand, the rope is a string held taut from its tie to the pointer, over
+  a list of wheels. Each time the pointer moves (in steps of 2 px, so a fast hand goes round a wheel as a slow one
+  does) it lets go of the wheels the solver says it has lifted off (`ropePath` leaves them out of a rope's shape),
+  then catches the first wheel its last strand has been pulled into, on the side it meets it. So a wheel is
+  wrapped by going round it, the way it is gone round, and unwrapped by going back. A wheel the pointer is on is
+  neither caught nor let go until the pointer leaves it. The solver takes a rope whose straight strand passes
+  clear of a wheel as lifted off, so a rope cannot be wound right round a wheel: there it comes off.
+- **What it makes is still a path.** The level AI knows a rope as a path read by `crossedWheels`, and the three
+  solutions with ropes are such paths. So the hand's rope is turned into one: the taut rope's own line (its ties,
+  where it meets and leaves each wheel, points 5 px apart along each rim, kept 2 px or more apart as a drag keeps
+  them), and the rope is made from `crossedWheels` of that line. The line is the action kept for the recorder, so
+  playing it back makes the same rope to the last bit (checked: a rope over two wheels, one drawn straight across
+  a wheel, and one re-tied in a level). A path played back (pointer id −1) is read as before, with no string and
+  no snapping. A wheel within 4 px of the taut line is threaded too, as before (it is ringed while dragging): the
+  rope would press on it as soon as something moved.
+- **Guides** (`js/render/pulleys.js`, drawing only): the rope letting go would make, in its kind's colour; its
+  wheels ringed, with an arrow round each the way the rope runs; the other wheels ringed faintly; a knot or a peg
+  at each end; "Pull it round a wheel" while it is over none. With nothing dragged: the wheel a click would place,
+  and the ends of the ropes that can be taken, ringed.
+- **The middle.** An end pressed or let go within 7 screen px of the middle of the body under it ties to the
+  middle (if the middle is on that body); a wheel placed there sits on it too. Not for a path played back.
+- **Taking a rope again.** A press within 11 screen px of the end of a rope (not a level's own; Shift starts a new
+  rope there) takes that end, the rope still over its wheels. Letting go makes a new rope of the same kind and
+  puts it in the old one's place as one undo step (`replaceRope` in `js/scene/editing.js`: the step adds the new
+  rope and holds the old one as deleted, so Undo and Redo are the ones the game has). In a level the step carries
+  the old rope's stroke, so the piece count does not move, and the press is taken before a piece is asked for, so
+  it works with none left. The recorder passes by a rope step whose rope is gone. The new rope has its length as
+  it is then and none of the old one's heat or fire.
+- **Left out:** moving a wheel with the Pulley tool (the Select tool does it outside levels), a rope made slack
+  on purpose, a key to drop a drag (a drag let go where it began, or over no wheel, makes nothing).
 
 ### 6. Drawing
 

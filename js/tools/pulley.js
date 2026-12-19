@@ -1,37 +1,54 @@
-// The Pulley tool (docs/pulleys.md, section 5): a click places a wheel, a drag threads a rope over the wheels it
-// crosses. input/pointer.js hands it the press, the moves and the release; physics/pulley-joints.js makes the
-// wheel and the rope.
+// The Pulley tool (docs/pulleys.md, section 5): a click places a wheel, a drag pulls a rope round wheels, and a
+// press on the end of a rope takes hold of it again. input/pointer.js hands it the press, the moves and the release;
+// physics/pulley-joints.js makes the wheel and the rope.
 //
 // - A click (the pointer never got CLICK_MOUSE px from the press; a finger CLICK_TOUCH screen px) places a wheel
 //   where it let go: fixed on empty space or on something fixed, pinned to something loose (it rides on it).
 //   A level may allow ropes only (toolSettings.pulleyWheels false): then a click places nothing.
-// - A drag threads a rope. It is tied where the press was (to the body there, or to the world on empty space) and
-//   where it let go, and runs over each wheel the drag crossed, in order, on the side of the wheel's middle the
-//   drag passed (side +1: clockwise on the screen, over the top moving right). A drag that crossed no wheel makes
-//   nothing and says why. With Breakable on (state.pulleyBreakable, a level's tool setting too) the rope snaps
-//   when it pulls harder than state.pulleyLoad (customMeta.breakLoad: physics/pulley-joints.js). With Wood on
-//   (state.pulleyWood, a level's tool setting too) it is a wooden rope, which burns (customMeta.ropeKind 'wood':
-//   physics/rope-fire.js); with Metal on (state.pulleyMetal, the same) a cable, which carries a current
-//   (customMeta.ropeKind 'metal': physics/rope-cable.js; Metal wins if both are set); otherwise plain, which nothing
-//   harms.
+// - A drag pulls a rope out of the press: it is tied there (to the body there, or to the world on empty space) and
+//   where it lets go. In the hand it is a string held taut (the rope in the hand, below): it catches a wheel it is
+//   pulled against, on the side it meets it, wraps further the further round it is pulled, and comes off again when
+//   it is pulled back the way it came. What shows while it is dragged is the rope that letting go would make. A
+//   rope over no wheel makes nothing and says why. With Breakable on (state.pulleyBreakable, a level's tool
+//   setting too) the rope snaps when it pulls harder than state.pulleyLoad (customMeta.breakLoad:
+//   physics/pulley-joints.js). With Wood on (state.pulleyWood, a level's tool setting too) it is a wooden rope,
+//   which burns (customMeta.ropeKind 'wood': physics/rope-fire.js); with Metal on (state.pulleyMetal, the same) a
+//   cable, which carries a current (customMeta.ropeKind 'metal': physics/rope-cable.js; Metal wins if both are
+//   set); otherwise plain, which nothing harms.
+// - A press on the end of a rope (not a level's own; Shift starts a new rope there instead) takes that end in the
+//   hand, the rope still over its wheels: it can be pulled round more wheels, off the ones it has, and tied
+//   somewhere else. Letting go puts a new rope of the same kind in the old one's place, as one undo step
+//   (scene/editing.js replaceRope), and in a level as the same piece.
+// - An end let go near the middle of the body under it (SNAP screen px) ties to the middle, where a load hangs
+//   straight; so does a wheel placed there.
 //
 // The level AI replays a player's actions on other devices (js/dev/levelai/), so what is made from a drag uses
-// only + − × / and Math.sqrt: which wheels it crosses and on which side are worked out on the segments between
-// the drag's points (so playing the path back with more points along the same lines finds the same wheels), and
-// the rope's length is the solver's own (physics/pulleys.js). The action that made each wheel and rope is kept on
-// its undo step (pulleyAction) for the recorder: a wheel is a click at its middle, a rope the path the drag kept.
+// only + − × / and Math.sqrt: an action is a path, and which wheels it crosses and on which side are worked out
+// on the segments between its points (crossedWheels: playing the path back with more points along the same lines
+// finds the same wheels), and the rope's length is the solver's own (physics/pulleys.js). The hand is in no
+// replay, so the rope in the hand may use any maths; but what it makes is read from a path too: the taut rope's
+// own line (tautPoints), read by crossedWheels, and that path is the action kept on the undo step (pulleyAction)
+// for the recorder. A wheel is a click at its middle. A path played back (playPointer: pointer id −1) is read as
+// it is, with no rope in the hand and no snapping.
 import { Composite, world } from '../core/engine.js';
 import { state } from '../core/state.js';
 import { view } from '../core/view.js';
-import { BREAK_LOAD, BREAK_LOAD_MAX, BREAK_LOAD_MIN, WHEEL_R, isWheel, makePulley, makeWheel } from '../physics/pulley-joints.js';
+import {
+    BREAK_LOAD, BREAK_LOAD_MAX, BREAK_LOAD_MIN, WHEEL_R, isWheel, makePulley, makeWheel, pulleyPath, pulleysInWorld
+} from '../physics/pulley-joints.js';
 import { ropePath } from '../physics/pulleys.js';
 import { pointInBody } from '../physics/queries.js';
+import { replaceRope } from '../scene/editing.js';
 import { showToast } from '../ui/toast.js';
 
 const CLICK_MOUSE = 8; // world px: a mouse that moved less than this from the press clicked
 const CLICK_TOUCH = 12; // screen px, for a finger (it never stays quite still)
 const KEEP = 2; // world px between the points a drag keeps (the level AI plays a path back every 3 px or less)
 const REACH = 4; // world px past a wheel's rim a drag still counts as crossing it
+const STEP = 2; // world px: the rope in the hand is pulled on in steps no longer than this
+const ARC = 5; // world px between the points the taut rope's line keeps along a wheel's rim
+const SNAP = 7; // screen px: an end this near the middle of the body under it ties to the middle
+const GRAB = 11; // screen px: a press this near a rope's end takes hold of it
 
 // ---- What is under a point -------------------------------------------------------------------------------
 
@@ -125,7 +142,7 @@ export function crossedWheels(path, wheels = wheelsInWorld()) {
     return out;
 }
 
-// ---- The tool --------------------------------------------------------------------------------------------------
+// ---- Ties -------------------------------------------------------------------------------------------------------
 
 // Where a tie on body, pressed at pt when the body stood at pose, is now: the same point if the body hasn't moved
 // (as before Go), otherwise carried with it
@@ -138,8 +155,8 @@ function tieNow(t) {
     return { body: b, x: b.position.x + t.lx * rec.c - t.ly * rec.s, y: b.position.y + t.lx * rec.s + t.ly * rec.c };
 }
 
-function tieAt(pt) {
-    const body = tieBodyAt(pt);
+// A tie at pt on body (null: on the world)
+function tieOn(body, pt) {
     if (!body) return { body: null, x: pt.x, y: pt.y };
     const rec = body._b2;
     const dx = pt.x - body.position.x, dy = pt.y - body.position.y;
@@ -149,15 +166,215 @@ function tieAt(pt) {
     };
 }
 
-// The press: the drag starts here (e is the pointer event, for how still a finger must stay to tap)
-export function pulleyPointerDown(pt, e) {
-    const touch = e && e.pointerType === 'touch';
+const tieAt = pt => tieOn(tieBodyAt(pt), pt);
+
+// Where an end (or a wheel) held at pt goes: the middle of the body under it when pt is within SNAP screen px of
+// it and the middle is on that body (a bent stroke's may not be), otherwise pt. { x, y, body, snapped }
+function snapTie(pt) {
+    const body = tieBodyAt(pt);
+    if (body) {
+        const c = body.position;
+        const dx = pt.x - c.x, dy = pt.y - c.y;
+        const near = SNAP / Math.max(1e-6, view.scale);
+        if (dx * dx + dy * dy <= near * near && tieBodyAt(c) === body) return { x: c.x, y: c.y, body, snapped: true };
+    }
+    return { x: pt.x, y: pt.y, body, snapped: false };
+}
+
+// ---- The rope in the hand --------------------------------------------------------------------------------------
+// While a rope is dragged by hand it is a string held taut from its tie to the pointer: band, the wheels it runs
+// over, each { body, side }. Pulled on to a point, it lets go of the wheels it has lifted off (the solver's own
+// test: physics/pulleys.js leaves those out of a rope's shape) and catches the wheel its last strand has been
+// pulled into, on the side it meets it. So a wheel is wrapped by going round it, the way it is gone round, and
+// unwrapped by going back. A wheel the pointer is on is neither caught nor let go until the pointer leaves it.
+
+const onWheel = (w, p) => {
+    const dx = p.x - w.position.x, dy = p.y - w.position.y;
+    return dx * dx + dy * dy <= w.circleRadius * w.circleRadius;
+};
+
+// The taut rope from a over wheels to q, as the solver shapes it (ropePath's { length, points, wheels })
+function handPath(a, wheels, q) {
+    return ropePath({
+        a: { body: null, x: a.x, y: a.y }, b: { body: null, x: q.x, y: q.y },
+        wheels: wheels.map(w => ({ body: w.body, side: w.side, on: null })), length: 0
+    });
+}
+
+// The first wheel the strand from p to q runs into (not skip, the wheel it leaves, nor one an end is on):
+// { body, side }, its side where its middle lies from the strand, as crossedWheels reads a side
+function firstWheelOn(p, q, wheels, skip) {
+    const ex = q.x - p.x, ey = q.y - p.y;
+    const len2 = ex * ex + ey * ey;
+    if (!(len2 > 1e-12)) return null;
+    let best = null, first = Infinity;
+    for (const body of wheels) {
+        if (body === skip || onWheel(body, p) || onWheel(body, q)) continue;
+        const c = body.position;
+        const t = ((c.x - p.x) * ex + (c.y - p.y) * ey) / len2;
+        if (t <= 0 || t >= 1) continue; // (closest at an end, and the ends are off it)
+        const dx = c.x - (p.x + ex * t), dy = c.y - (p.y + ey * t);
+        if (dx * dx + dy * dy >= body.circleRadius * body.circleRadius) continue;
+        if (t < first) {
+            first = t;
+            best = { body, side: ex * dy - ey * dx < 0 ? -1 : 1 };
+        }
+    }
+    return best;
+}
+
+// Pulls the rope in the hand on to q
+function pullBand(d, q) {
+    const all = wheelsInWorld();
+    for (let guard = 0; guard < 24; guard++) {
+        const band = d.band;
+        const n = band.length;
+        if (n > 0 && onWheel(band[n - 1].body, q)) return;
+        const path = handPath(tieNow(d.tie), band, q);
+        if (!path) {
+            // (a wheel of it has left the world)
+            d.band = band.filter(w => all.includes(w.body));
+            if (d.band.length === n) return;
+            continue;
+        }
+        if (path.wheels.length < n) {
+            const touched = new Set(path.wheels.map(w => w.index));
+            d.band = band.filter((w, i) => touched.has(i));
+            continue;
+        }
+        const pts = path.points;
+        const hit = firstWheelOn(pts[pts.length - 2], q, all, n > 0 ? band[n - 1].body : null);
+        if (!hit) return;
+        band.push(hit);
+    }
+}
+
+// The pointer has moved to pt: the rope follows it there, a short step at a time (so a fast hand goes round a
+// wheel as a slow one does)
+function pullTo(d, pt) {
+    const x0 = d.at.x, y0 = d.at.y;
+    const dx = pt.x - x0, dy = pt.y - y0;
+    const n = Math.min(800, Math.max(1, Math.ceil(Math.sqrt(dx * dx + dy * dy) / STEP)));
+    for (let i = 1; i <= n; i++) pullBand(d, { x: x0 + (dx * i) / n, y: y0 + (dy * i) / n });
+    d.at = { x: pt.x, y: pt.y };
+}
+
+// The wheels the rope in the hand runs over with its end at q: not the last one while the end is on it
+function handWheels(d, q) {
+    const n = d.band.length;
+    return n > 0 && onWheel(d.band[n - 1].body, q) ? d.band.slice(0, n - 1) : d.band;
+}
+
+// The taut rope's own line from a over wheels to q, as points: its ties, where it meets and leaves each wheel,
+// and points along each rim between (ARC px apart)
+function tautPoints(a, wheels, q) {
+    const path = wheels.length > 0 ? handPath(a, wheels, q) : null;
+    if (!path) return [{ x: a.x, y: a.y }, { x: q.x, y: q.y }];
+    const pts = path.points;
+    const out = [];
+    for (let k = 0; k + 1 < pts.length; k += 2) {
+        out.push({ x: pts[k].x, y: pts[k].y }, { x: pts[k + 1].x, y: pts[k + 1].y });
+        const w = path.wheels[k / 2];
+        if (!w) continue;
+        const n = Math.ceil((w.r * w.wrap) / ARC);
+        for (let i = 1; i < n; i++) {
+            const t = w.from + (w.side * w.wrap * i) / n;
+            out.push({ x: w.x + Math.cos(t) * w.r, y: w.y + Math.sin(t) * w.r });
+        }
+    }
+    return out;
+}
+
+// points as a drag keeps them: each KEEP px or more from the one kept before it, and the last one always. Played
+// back (challenges/solutions.js: a point every 3 px along the same lines), a path kept like this comes out as the
+// same line, so it makes the same rope.
+function keptPath(points) {
+    const out = [points[0]];
+    for (let i = 1; i < points.length - 1; i++) {
+        const last = out[out.length - 1];
+        const dx = points[i].x - last.x, dy = points[i].y - last.y;
+        if (dx * dx + dy * dy >= KEEP * KEEP) out.push(points[i]);
+    }
+    const end = points[points.length - 1];
+    const last = out[out.length - 1];
+    if (last.x !== end.x || last.y !== end.y) out.push(end);
+    return out;
+}
+
+// The path the rope in the hand would be made from now, with its end at q: its own taut line, as a drag keeps it
+const handLine = (d, q) => keptPath(tautPoints(tieNow(d.tie), handWheels(d, q), q));
+
+// ---- The ends of the ropes there are ---------------------------------------------------------------------------
+
+// The ends a press can take hold of: each rope's two (not a level's own ropes), { rope, end: 'a' | 'b', x, y }
+function ropeEnds() {
+    const out = [];
+    const locked = state.challenge ? state.challenge.levelConstraints : null;
+    for (const c of pulleysInWorld()) {
+        if (locked && locked.includes(c)) continue;
+        const path = pulleyPath(c);
+        if (!path) continue;
+        const pts = path.points;
+        out.push({ rope: c, end: 'a', x: pts[0].x, y: pts[0].y }, { rope: c, end: 'b', x: pts[pts.length - 1].x, y: pts[pts.length - 1].y });
+    }
+    return out;
+}
+
+// Which of ends pt is on (the nearest within GRAB screen px), or -1
+function endAt(pt, ends) {
+    const reach = GRAB / Math.max(1e-6, view.scale);
+    let best = -1, least = reach * reach;
+    for (let i = 0; i < ends.length; i++) {
+        const dx = pt.x - ends[i].x, dy = pt.y - ends[i].y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 <= least) {
+            least = d2;
+            best = i;
+        }
+    }
+    return best;
+}
+
+const clickOf = e => (e && e.pointerType === 'touch' ? CLICK_TOUCH / Math.max(1e-6, view.scale) : CLICK_MOUSE);
+
+// ---- The tool --------------------------------------------------------------------------------------------------
+
+// A press on the end of a rope: that end is in the hand, the rope still over its wheels, tied at its other end.
+// True if it took one (then the press makes no new piece: input/pointer.js asks before a level counts one).
+export function pulleyGrab(pt, e) {
+    if (e && (e.pointerId === -1 || e.shiftKey)) return false; // (a path played back; Shift: a new rope from here)
+    if (state.shiftHeld) return false;
+    const ends = ropeEnds();
+    const i = endAt(pt, ends);
+    if (i < 0) return false;
+    const { rope, end } = ends[i];
+    const other = ends[end === 'a' ? i + 1 : i - 1];
+    // Its wheels in order from the end that stays (read the other way along, a wheel is on the rope's other side)
+    const band = rope.via.map((body, k) => ({ body, side: rope.sides[k] < 0 ? -1 : 1 }));
+    if (end === 'a') {
+        band.reverse();
+        band.forEach(w => { w.side = -w.side; });
+    }
     state.pulleyDrag = {
         start: { x: pt.x, y: pt.y },
-        tie: tieAt(pt),
-        path: [{ x: pt.x, y: pt.y }],
-        moved: false,
-        click: touch ? CLICK_TOUCH / Math.max(1e-6, view.scale) : CLICK_MOUSE
+        tie: tieOn((end === 'a' ? rope.bodyB : rope.bodyA) || null, other),
+        path: [], moved: false, click: clickOf(e), played: false,
+        band, at: { x: ends[i].x, y: ends[i].y }, edit: rope
+    };
+    return true;
+}
+
+// The press: the drag starts here (e is the pointer event: how still a finger must stay to tap, and whether the
+// press is played back)
+export function pulleyPointerDown(pt, e) {
+    const played = !!e && e.pointerId === -1;
+    const press = played ? pt : snapTie(pt);
+    state.pulleyDrag = {
+        start: { x: pt.x, y: pt.y },
+        tie: tieAt(press),
+        path: [{ x: pt.x, y: pt.y }], // (a path played back: the points it is read from)
+        moved: false, click: clickOf(e), played,
+        band: [], at: { x: press.x, y: press.y }, edit: null
     };
 }
 
@@ -166,6 +383,10 @@ export function pulleyPointerMove(pt) {
     if (!d) return;
     const sx = pt.x - d.start.x, sy = pt.y - d.start.y;
     if (sx * sx + sy * sy >= d.click * d.click) d.moved = true;
+    if (!d.played) {
+        if (d.moved) pullTo(d, snapTie(pt));
+        return;
+    }
     const last = d.path[d.path.length - 1];
     const dx = pt.x - last.x, dy = pt.y - last.y;
     if (dx * dx + dy * dy >= KEEP * KEEP) d.path.push({ x: pt.x, y: pt.y });
@@ -177,21 +398,27 @@ export function pulleyPointerUp(pt, add) {
     const d = state.pulleyDrag;
     state.pulleyDrag = null;
     if (!d) return [];
-    if (!d.moved) return placeWheel(pt, add);
-    const path = d.path;
-    const end = path[path.length - 1];
-    if (end.x !== pt.x || end.y !== pt.y) path.push({ x: pt.x, y: pt.y });
-    return threadRope(d.tie, path, add);
+    if (d.played) {
+        if (!d.moved) return placeWheel(pt, add);
+        const path = d.path;
+        const end = path[path.length - 1];
+        if (end.x !== pt.x || end.y !== pt.y) path.push({ x: pt.x, y: pt.y });
+        return threadRope(tieNow(d.tie), path, tieNow(tieAt(pt)), add, null);
+    }
+    if (!d.moved) return d.edit ? [] : placeWheel(snapTie(pt), add);
+    const q = snapTie(pt);
+    pullTo(d, q);
+    return threadRope(tieNow(d.tie), handLine(d, q), tieNow(tieOn(q.body, q)), add, d);
 }
 
 // A wheel at pt: fixed, or riding on the loose thing there
 function placeWheel(pt, add) {
     if (state.challenge && state.pulleyWheels === false) {
-        showToast('This level has its own wheels: drag a rope across them');
+        showToast('This level has its own wheels: pull a rope round them');
         return [];
     }
     if (wheelAt(pt)) {
-        showToast('There is a wheel here already: drag across it to thread a rope');
+        showToast('There is a wheel here already: drag a rope round it');
         return [];
     }
     const on = tieBodyAt(pt);
@@ -204,45 +431,104 @@ function placeWheel(pt, add) {
 // A Breakable rope's load as the panel or the level sets it, within its limits
 const clampLoad = v => (typeof v === 'number' && Number.isFinite(v) ? Math.min(BREAK_LOAD_MAX, Math.max(BREAK_LOAD_MIN, v)) : BREAK_LOAD);
 
-// A rope tied at the press and where the drag let go, over the wheels it crossed (Breakable, with its load, when the
-// panel or the level says so: customMeta.breakLoad)
-function threadRope(pressTie, path, add) {
+// A rope's kind as the panel or the level sets it: { ropeKind, breakLoad }, each left out when it has none
+function kindNow() {
+    const kind = {};
+    if (state.pulleyBreakable) kind.breakLoad = clampLoad(state.pulleyLoad);
+    if (state.pulleyMetal) kind.ropeKind = 'metal';
+    else if (state.pulleyWood) kind.ropeKind = 'wood';
+    return kind;
+}
+
+// The kind rope c is
+function kindOf(c) {
+    const m = c.customMeta || {};
+    const kind = {};
+    if (m.breakLoad) kind.breakLoad = m.breakLoad;
+    if (m.ropeKind) kind.ropeKind = m.ropeKind;
+    if (m.color) kind.color = m.color;
+    return kind;
+}
+
+// A rope tied at a and b over the wheels path crosses (Breakable, with its load, when the panel or the level says
+// so: customMeta.breakLoad). hand: the drag it was pulled by, for a rope made by hand (null: a path played back);
+// a rope taken hold of (hand.edit) is replaced by it and gives it its kind.
+function threadRope(a, path, b, add, hand) {
     const wheels = crossedWheels(path);
+    const end = path[path.length - 1];
+    const old = hand ? hand.edit : null;
+    if (old && !pulleysInWorld().includes(old)) return []; // (undone, erased or burnt through while it was held)
     if (wheels.length === 0) {
-        showToast('A rope has to cross a wheel: drag it across one or more wheels (a click places a wheel)');
+        if (old) showToast('A rope has to run round a wheel: it is left as it was');
+        else {
+            // (by hand, let go where it was pressed: taken back, so nothing to say)
+            const dx = end.x - path[0].x, dy = end.y - path[0].y;
+            if (!hand || dx * dx + dy * dy >= hand.click * hand.click) {
+                showToast('A rope has to run round a wheel: pull it round one or more (a click places a wheel)');
+            }
+        }
         return [];
     }
-    const end = path[path.length - 1];
-    const rope = makePulley(tieNow(pressTie), wheels, tieNow(tieAt(end)));
-    if (state.pulleyBreakable) rope.customMeta.breakLoad = clampLoad(state.pulleyLoad);
-    if (state.pulleyMetal) rope.customMeta.ropeKind = 'metal';
-    else if (state.pulleyWood) rope.customMeta.ropeKind = 'wood';
-    const added = add([{ bodies: [], constraints: [rope] }]);
-    if (added.length > 0) {
-        const args = path.flatMap(p => [p.x, p.y]);
-        args.push(end.x, end.y); // (played back, the last point then comes out exactly: levelai/actions.js)
-        state.actionHistory[state.actionHistory.length - 1].pulleyAction = { tool: 'pulley', args };
+    // (played back, a path that stays within a click of its press is a click: such a rope is not made by hand)
+    if (hand && !path.some(p => (p.x - path[0].x) * (p.x - path[0].x) + (p.y - path[0].y) * (p.y - path[0].y) >= CLICK_MOUSE * CLICK_MOUSE)) return [];
+    const rope = makePulley(a, wheels, b);
+    Object.assign(rope.customMeta, old ? kindOf(old) : kindNow());
+    const args = path.flatMap(p => [p.x, p.y]);
+    args.push(end.x, end.y); // (played back, the last point then comes out exactly: levelai/actions.js)
+    const pulleyAction = { tool: 'pulley', args };
+    if (old) {
+        replaceRope(old, rope, pulleyAction);
+        return [{ bodies: [], constraints: [rope] }];
     }
+    const added = add([{ bodies: [], constraints: [rope] }]);
+    if (added.length > 0) state.actionHistory[state.actionHistory.length - 1].pulleyAction = pulleyAction;
     return added;
 }
 
-// The rope as it would be made now, for drawing while the drag goes on: ropePath's { length, points, wheels }, or
-// null before it crosses a wheel
+// ---- What drawing shows (render/pulleys.js) --------------------------------------------------------------------
+
+const ring = w => ({ x: w.position.x, y: w.position.y, r: w.circleRadius });
+
+// The rope as letting go would make it now, while it is dragged by hand: { path: ropePath's { length, points,
+// wheels } (null: over no wheel yet), from, to: its ties ({ x, y, body, snapped }), wheels: the wheels it would
+// run over, loose: the other wheels there are, kind: { ropeKind, breakLoad }, edit: a rope taken hold of }; null
+// before the drag has moved
 export function pulleyPreview() {
     const d = state.pulleyDrag;
-    if (!d || !d.moved) return null;
-    const pt = state.pointerPos;
-    const path = d.path;
-    const last = path[path.length - 1];
-    const full = pt && (pt.x !== last.x || pt.y !== last.y) ? [...path, pt] : path;
-    const wheels = crossedWheels(full);
+    if (!d || !d.moved || d.played) return null;
+    const q = d.at;
     const a = tieNow(d.tie);
-    const b = full[full.length - 1];
+    const wheels = crossedWheels(handLine(d, q));
+    const all = wheelsInWorld();
+    const body = tieBodyAt(q);
     return {
-        path: wheels.length > 0
-            ? ropePath({ a: { body: null, x: a.x, y: a.y }, b: { body: null, x: b.x, y: b.y }, wheels: wheels.map(w => ({ body: w.body, side: w.side, on: null })), length: 0 })
-            : null,
+        path: wheels.length > 0 ? handPath(a, wheels, q) : null,
         from: a,
-        to: b
+        to: { x: q.x, y: q.y, body, snapped: !!body && q.x === body.position.x && q.y === body.position.y },
+        wheels: wheels.map(w => ring(w.body)),
+        loose: all.filter(w => !wheels.some(x => x.body === w)).map(ring),
+        kind: d.edit ? kindOf(d.edit) : kindNow(),
+        edit: d.edit
     };
+}
+
+// What the tool would do at the pointer, while nothing is dragged: { ends: [{ x, y }] the ends a press can take,
+// hot: the one the pointer is on (-1: none), wheel: the wheel under the pointer, tie: where a rope pressed here
+// would be tied ({ x, y, body, snapped }), place: the wheel a click here would place ({ x, y, r }) }. pointer:
+// whether the pointer is over the world.
+export function pulleyHover(pointer) {
+    const ends = ropeEnds();
+    const out = { ends, hot: -1, wheel: null, tie: null, place: null };
+    const pt = state.pointerPos;
+    if (!pointer || !pt) return out;
+    if (!state.shiftHeld) out.hot = endAt(pt, ends);
+    if (out.hot >= 0) return out;
+    const w = wheelAt(pt);
+    if (w) {
+        out.wheel = ring(w);
+        return out;
+    }
+    out.tie = snapTie(pt);
+    if (!(state.challenge && state.pulleyWheels === false)) out.place = { x: out.tie.x, y: out.tie.y, r: state.pulleyWheelR || WHEEL_R };
+    return out;
 }

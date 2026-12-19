@@ -40,8 +40,8 @@ function levelNotes(c) {
     if (c.tools && c.tools.includes('chain') && set.chainAnchor) notes.push('Ropes tie on to whatever their ends touch');
     if (c.tools && c.tools.includes('pulley')) {
         notes.push(set.pulleyWheels === false
-            ? 'Pulley: drag a rope across the level\'s own wheels (no new wheels in this level)'
-            : 'Pulley: click places a wheel, a drag across wheels threads a rope');
+            ? 'Pulley: pull a rope round the level\'s own wheels (no new wheels in this level); drag a rope\'s end to tie it again'
+            : 'Pulley: click places a wheel, a drag pulls a rope round wheels; drag a rope\'s end to tie it again');
         if (set.pulleyBreakable) notes.push(`Your ropes are Breakable: one snaps when it pulls harder than ${set.pulleyLoad || BREAK_LOAD} (a jolt pulls far harder than a weight hanging still)`);
         if (set.pulleyMetal) notes.push('Your ropes are metal cables: one carries a current between the things it is tied to, and a short circuit through it melts it');
         else if (set.pulleyWood) notes.push('Your ropes are wood: fire, lava or the blowtorch lights one, and it parts where it caught a few seconds later');
