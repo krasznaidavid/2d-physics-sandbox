@@ -63,7 +63,7 @@ function metalGlowRGBA(heat) {
     return [c(1), c(2), c(3), a[4] + (z[4] - a[4]) * t];
 }
 
-function metalGlow(heat, k = 1) {
+export function metalGlow(heat, k = 1) {
     const g = metalGlowRGBA(heat);
     return g ? `rgba(${g[0]},${g[1]},${g[2]},${(g[3] * k).toFixed(3)})` : null;
 }

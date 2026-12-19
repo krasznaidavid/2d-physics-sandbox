@@ -93,7 +93,7 @@ const FLAME_DOWN = 0.3; // what lies under a fire gets this share of its flames 
 const FLAME_HEAT = 0.3; // a fire's flames lick what touches it: heat a second through a px of contact, by how strongly
 // it burns (ten times what metal passes: flames, not the solid, carry it)
 // Out to the air, by open surface over heat store:
-const AIR_COOLS = 0.0008; // per px of open surface a second: a 40x40 block of wood cools in about 8 s, a big stone in minutes
+export const AIR_COOLS = 0.0008; // per px of open surface a second: a 40x40 block of wood cools in about 8 s, a big stone in minutes
 const BURIED_COOLS = 0.2; // a thing with no open surface still loses this share, through what it lies in
 // Air for a fire:
 const SMOULDER = 0.12; // a fire with no open surface at all still smoulders this strongly

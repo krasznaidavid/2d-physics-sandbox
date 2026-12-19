@@ -48,7 +48,7 @@ export const REWIND_GROUPS = {
     motion: 'every loose body and the fixed ones that come and go, as float32 (toys/rewind.js)',
     cells: 'the cells of every body that holds them (physics/grid.js gridSnapshot)',
     electric: 'every body a current has reached (physics/electricity.js electricSnapshot)',
-    rope: 'every wooden pulley rope in the world (physics/rope-fire.js ropeFireSnapshot, kept with the material group)'
+    rope: 'every pulley rope with fire or heat on it, in the world or out of it (physics/rope-fire.js ropeFireSnapshot, kept with the material group)'
 };
 
 // Retry's groups (and a cleared canvas's), by who they are set on
@@ -261,6 +261,9 @@ export const FIELDS = {
         rewind: { rope: 'number' }, retry: { rope: [0, 'if set'] } }),
     ropeHi: f('joint', 'number', 'wooden pulley ropes', 'u of the other end of its burning stretch', { rewind: { rope: 'number' }, retry: { rope: [0, 'if set'] } }),
     ropeBurnt: f('joint', 'number', 'wooden pulley ropes', 'seconds it has burnt since it caught', { rewind: { rope: 'number' }, retry: { rope: [0, 'if set'] } }),
+    // ---- A metal pulley rope, a cable, carrying a current (physics/rope-cable.js, docs/pulleys.md section 8) --------
+    ropeHeat: f('joint', 'number', 'metal pulley ropes (cables)', 'how hot the current has made it (as a body\'s heat: it melts through at metal\'s blowsAt)', {
+        rewind: { rope: 'number' }, retry: { rope: [0, 'if set'] } }),
 
     // ---- The body itself ------------------------------------------------------------------------------------------
     x: f('body', 'number', 'every body', 'where it is, across', { path: 'position.x', rewind: { motion: 'float32' } }),

@@ -1,0 +1,32 @@
+{
+  "version": 4,
+  "frame": "world",
+  "exact": true,
+  "level": {
+    "id": "extension-cord",
+    "title": "Extension Cord",
+    "hint": "A metal cable carries a current. Run one from the battery over the wheel to the far rail.",
+    "difficulty": 2,
+    "pieces": 2,
+    "par": 1,
+    "tools": ["pulley"],
+    "toolSettings": {"pulleyWheels":false,"pulleyMetal":true},
+    "gravityDir": "down",
+    "goal": {"x":748,"y":567,"w":104,"h":46},
+    "pickups": []
+  },
+  "bodies": [
+    {"x":800,"y":387.6,"angle":0,"isStatic":false,"restitution":0.25,"friction":0.25,"group":0,"circleRadius":15,"frictionStatic":0.5,"slop":0.05,"meta":{"color":"#facc15","isHero":true,"acidProof":true,"airFriction":0.004}},
+    {"x":800,"y":604.9,"angle":0,"isStatic":true,"restitution":0,"friction":1,"group":0,"circleRadius":null,"frictionStatic":0.5,"slop":0.08,"meta":{"color":"#38bdf8","isStroke":true,"thickness":14,"localPoints":[{"x":-60,"y":-44.87211},{"x":-60,"y":15.12789},{"x":60,"y":15.12789},{"x":60,"y":-44.87211}]}},
+    {"x":658.2,"y":297.6,"angle":0,"isStatic":true,"restitution":0.1,"friction":0.3,"group":0,"circleRadius":null,"frictionStatic":0.5,"slop":0.08,"meta":{"color":"#94a3b8","isStroke":true,"thickness":12,"localPoints":[{"x":93.78244,"y":112.3807},{"x":31.78244,"y":112.3807},{"x":31.78244,"y":-57.61927},{"x":-98.21756,"y":-57.61927},{"x":-98.21756,"y":-107.6193}],"material":"metal"}},
+    {"x":923.2,"y":312.4,"angle":0,"isStatic":true,"restitution":0.1,"friction":0.3,"group":0,"circleRadius":null,"frictionStatic":0.5,"slop":0.08,"meta":{"color":"#94a3b8","isStroke":true,"thickness":12,"localPoints":[{"x":-75.15538,"y":97.57826},{"x":-13.15538,"y":97.57826},{"x":-13.15538,"y":-72.42174},{"x":100.8446,"y":-72.42174}],"material":"metal"}},
+    {"x":1054,"y":240,"angle":0,"isStatic":true,"restitution":0,"friction":1,"group":0,"circleRadius":null,"frictionStatic":0.5,"slop":0.06,"meta":{"color":"#27272a","shapeKind":"rectangle","width":56,"height":22,"battery":{"strength":2.5,"length":56}}},
+    {"x":800,"y":110,"angle":0,"isStatic":true,"restitution":0,"friction":1,"group":0,"circleRadius":24,"frictionStatic":0.5,"slop":0.06,"meta":{"color":"#94a3b8","shapeKind":"circle","radius":24,"pulleyWheel":true}},
+    {"x":800,"y":403.3,"angle":0,"isStatic":false,"restitution":0.1,"friction":0.3,"group":0,"circleRadius":null,"frictionStatic":0.5,"slop":0.08,"density":0.0066,"meta":{"color":"#94a3b8","isStroke":true,"thickness":1.4,"localPoints":[{"x":-65,"y":0},{"x":65,"y":0}],"material":"metal"}}
+  ],
+  "constraints": [],
+  "jellies": [],
+  "thrusters": [],
+  "attractors": [],
+  "portals": []
+}

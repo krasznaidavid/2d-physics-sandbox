@@ -1388,7 +1388,7 @@ function fingerprint() {
         h2 = Math.imul(h2 + bytes[i], 0x85ebca6b) ^ (h2 >>> 13);
     }
     const hex = h => (h >>> 0).toString(16).padStart(8, '0');
-    return `${all.length}:${hex(h1)}${hex(h2)}${electricPrint(all)}${ropeFirePrint()}`;
+    return `${all.length}:${hex(h1)}${hex(h2)}${electricPrint(all)}${ropeFirePrint()}${cablePrint()}`;
 }
 
 // A world with a wooden pulley rope adds each one's fire (js/matter/state.js, the rope group: how far it has cooked,
@@ -1404,6 +1404,19 @@ function ropeFirePrint() {
     let h = 0x811c9dc5;
     for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i], 0x01000193);
     return `|rope${wood.length}:${(h >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+// A world with a metal pulley rope (a cable: physics/rope-cable.js) adds each one's heat, to the last bit; one with none
+// adds nothing, so every fingerprint taken before stage 6 of docs/pulleys.md stays as it was
+function cablePrint() {
+    const metal = Composite.allConstraints(world).filter(c => c.customMeta && c.customMeta.jointType === 'pulley' && c.customMeta.ropeKind === 'metal');
+    if (metal.length === 0) return '';
+    const values = new Float64Array(metal.length);
+    metal.forEach((c, i) => { values[i] = Number(c.customMeta.ropeHeat || 0); });
+    const bytes = new Uint8Array(values.buffer);
+    let h = 0x811c9dc5;
+    for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i], 0x01000193);
+    return `|cable${metal.length}:${(h >>> 0).toString(16).padStart(8, '0')}`;
 }
 
 // A world a current has reached adds its bodies' volts and amps (physics/electricity.js), to the last bit; one it

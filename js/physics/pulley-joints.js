@@ -4,7 +4,8 @@
 // A rope is a joint (physics/model/constraint.js) with customMeta.jointType 'pulley': bodyA/pointA and bodyB/pointB
 // are its two ties (a point on a body, an offset from its middle turned with it, or a point in the world), length its
 // length (always given), via its wheels in order and sides the side it passes each on (physics/joint-bodies.js). It
-// has no Box2D joint (box2d/joints.js realizeJoint passes it by), touches nothing and doesn't conduct.
+// has no Box2D joint (box2d/joints.js realizeJoint passes it by) and touches nothing. A metal one, a cable, conducts
+// between its ties (physics/rope-cable.js, physics/electricity.js); plain and wooden ones don't.
 //
 // The solver's own form of a rope (pulleys.js makeRope's: ties in their bodies' own frames) is kept on the joint as
 // c._rope, a scratch made again from the joint's fields whenever they change: a tie is taken into its body's frame
@@ -263,9 +264,10 @@ export function noteSnapped(c, s, extra = null) {
     snappedRopes.push({
         a: half(c.bodyA, pts[0], wheelsA, cut, dir.x, dir.y, pts[pts.length - 1]),
         b: half(c.bodyB, pts[pts.length - 1], wheelsB, total - cut, -dir.x, -dir.y, pts[0]),
-        color: c.customMeta.color || (c.customMeta.breakLoad ? '#fda4af' : c.customMeta.ropeKind === 'wood' ? '#b7793a' : null),
+        color: c.customMeta.color || (c.customMeta.breakLoad ? '#fda4af' : c.customMeta.ropeKind === 'wood' ? '#b7793a' : c.customMeta.ropeKind === 'metal' ? '#a8b3c1' : null),
         born: performance.now(),
-        burnt: !!(extra && extra.burnt) // (fire parted it: its ends are drawn charred, the tips glowing)
+        burnt: !!(extra && extra.burnt), // (fire parted it: its ends are drawn charred, the tips glowing)
+        melted: !!(extra && extra.melted) // (a current melted it through: a cable's ends, glowing as they fall)
     });
     if (snappedRopes.length > SNAPPED_MOST) snappedRopes.shift();
     // A puff of fibres where it parted
@@ -273,7 +275,7 @@ export function noteSnapped(c, s, extra = null) {
     for (let k = 0; k < 7; k++) {
         const ang = Math.random() * Math.PI * 2;
         const spd = 0.8 + Math.random() * 2.2;
-        const burnt = extra && extra.burnt;
+        const burnt = extra && (extra.burnt || extra.melted);
         state.particles.push({ x: at.x, y: at.y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 0.8, color: burnt ? (k % 2 ? '#f97316' : '#fde047') : k % 2 ? '#e7d9b0' : '#a8a29e' });
     }
 }

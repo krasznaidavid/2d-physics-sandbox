@@ -58,8 +58,15 @@ const at = { x: 0, y: 0, ux: 0, uy: 0 };
 
 // The wooden ropes that have cooked or caught since the world started over, in or out of it (a rope erased with its
 // load, an undone one): Rewind and Retry set their fire too, so one put back later by Undo is as the moment is
+// (and the cables a current has warmed: physics/rope-cable.js keepRopeState, so their heat is kept the same way)
 const fired = new Set();
 const hasFire = m => !!m.ropeLit || m.ropeCook > 0;
+const hasState = m => hasFire(m) || m.ropeHeat > 0; // (anything of the rope group on it: fire, or a cable's heat)
+
+// A rope with state of the rope group that isn't fire (a cable's heat): kept with the ones that have had fire
+export function keepRopeState(c) {
+    fired.add(c);
+}
 
 // Is a wooden rope in the world alight, or cooking towards it? (The level AI waits for it: materials.js reactionsRunning.)
 export function ropesAlight() {
@@ -389,19 +396,20 @@ export function ropeFireOf(c, pathLength) {
 // (kept with the material group's snapshot: materials.js materialSnapshot; the rows are the rope group's, declared in
 // js/matter/state.js)
 
-// The wooden ropes that have fire: in the world (in its order), then those out of it that have had fire
+// The ropes that have fire (wooden ones) or heat (cables): in the world (in its order), then those out of it that have
+// had either
 function ropesWithFire() {
     const out = [];
     const list = pulleysInWorld();
-    for (const c of list) if (c.customMeta.ropeKind === WOOD && hasFire(c.customMeta)) out.push(c);
+    for (const c of list) if (hasState(c.customMeta)) out.push(c);
     if (fired.size > out.length) {
         const seen = new Set(out);
-        for (const c of fired) if (!seen.has(c) && hasFire(c.customMeta)) out.push(c);
+        for (const c of fired) if (!seen.has(c) && hasState(c.customMeta)) out.push(c);
     }
     return out;
 }
 
-// Every wooden rope that has cooked or caught (out of the world too: `fired`), and its numbers
+// Every rope that has cooked, caught or been warmed by a current (out of the world too: `fired`), and its numbers
 export function ropeFireSnapshot() {
     if (fired.size === 0 && pulleysInWorld().length === 0) return null;
     const group = rewindGroup('rope');
@@ -413,7 +421,7 @@ export function ropeFireSnapshot() {
 }
 
 // Back to a snapshot (after Rewind has put back the ropes let go since: materials.js restoreMaterialSnapshot): the
-// ropes in it as they were, every other one that has fire, in the world or out of it, cold
+// ropes in it as they were, every other one that has fire or heat, in the world or out of it, cold
 export function restoreRopeFire(snap) {
     const group = rewindGroup('rope');
     const others = ropesWithFire();

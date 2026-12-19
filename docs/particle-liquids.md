@@ -762,6 +762,16 @@ drops counted). Ropes and drops don't meet: a rope lets drops through, and a whe
   rolls over (2 of 24 starts solved with particles, none with bodies), and Hourglass solved in none of 60 plays
   either way. They are hard or unsolvable as built, whichever sand; the user chose to leave them.
 
+**Main again, at `99d79d6`** (the bead rope prototype removed, and pulleys stage 6: a metal cable that carries a
+current, with the level Extension Cord), merged with no conflict. Every lab is `[]`; the seven new cable scenes match
+main's own electricity baseline to the bit, and Extension Cord its level fingerprint, so both baselines only gained
+them. Rewind: no errors and nothing unexplained in the cable scenes. A cable meets drops only through the bodies it
+is tied to (a rope lets drops through): `elec-cable-lamp` with 300 drops of water poured over it dims its lamp from
+0.041 A to about 0.016 A (the pool across the battery takes the rest; body drops gave 0.021 A), and a wooden rope
+there carries nothing while the wet ends pass a trickle. With acid poured over it, the acid eats the fixed metal wire
+back to the battery through in about 2 s and the lamp goes out; with body drops it ate slower and the lamp was nearly
+out (0.0027 A) at 6 s. That is particle acid's bite (stage 4), not the cable's.
+
 **The body backend, deleted.** `createDrop` makes only particles; `?liquid=bodies` is gone, and with it the body
 drops' rolling resistance in `box2d/body.js` and `createDrop`'s frictionAir argument (particles never read it). Every
 lab is unchanged by it.

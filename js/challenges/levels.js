@@ -121,6 +121,7 @@ import shortCircuit from '../../levels/short-circuit.json' with { type: 'json' }
 import lightningStrike from '../../levels/lightning-strike.json' with { type: 'json' };
 import wetWire from '../../levels/wet-wire.json' with { type: 'json' };
 import pullThePlug from '../../levels/pull-the-plug.json' with { type: 'json' };
+import extensionCord from '../../levels/extension-cord.json' with { type: 'json' };
 
 export * from './kit.js';
 
@@ -139,7 +140,7 @@ export const LEVEL_FILES = [
     slowBurn, nightFerry, swingShift, curiePoint, coldWeld, tailwind, scrapCrane,
     hourglass, hotCrossing, greaseFire, tunnelBoring, towTruck,
     dumbwaiter, twoForOne, cutLoose, ropeBurn, sandLift,
-    shortCircuit, lightningStrike, wetWire, pullThePlug
+    shortCircuit, lightningStrike, wetWire, pullThePlug, extensionCord
 ];
 
 // Each level's settings: id (keys the saved progress), title, hint, difficulty (1-5), pieces, par, tools,

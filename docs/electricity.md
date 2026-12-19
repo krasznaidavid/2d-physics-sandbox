@@ -68,6 +68,7 @@ grid, not bodies that touch.
 | Black hole (`toys/wells.js`, `toys/holes/`) | `state.attractors`, not bodies | | Nothing |
 | Balloon | the `balloon` kind (0) | `applyBalloonLift` | Nothing (rubber insulates) |
 | Rope (chain tool) | beads with `isChainNode`, no material | | Today its beads are plain, so a rope never conducts. A metal chain would be a choice for later |
+| Pulley rope (`tools/pulley.js`, `physics/rope-cable.js`) | a joint, `jointType: 'pulley'`; `ropeKind: 'metal'` makes it a cable | heated and cooled in the electricity pass | A cable is a wire between its two tied bodies; plain and wooden ropes never conduct (2026-12-19) |
 | Weld, pin, rod, spring | joints; **joined bodies never collide** (`linkCollisionGroups`) | | A circuit must follow joints as well as contacts, or a welded wire is cut where it is welded |
 | Laser (`tools/laser.js`) | | `fireLaser` on release: cuts, snaps joints, heats the cut edges | Cutting a wire opens a circuit (nothing to add) |
 | Blowtorch (`tools/blowtorch.js`) | `state.torchAt` | `torchStep`, every second step | Nothing (there is no lighter tool) |
@@ -403,6 +404,8 @@ by resistance (C) if wanted.
   A fixed conductor against a fixed source, which has no contact, meets the ends its parts' boxes span along the
   source's length.
 - **A branch** joins two nodes, with a conductance:
+  - a metal pulley rope, a cable (`docs/pulleys.md`, section 8): one branch between the two bodies it is tied to, with
+    the resistance of a 3 px wire of its length (its wheels are not nodes); a plain or wooden rope is no branch at all;
   - two conductors touching (`eachContact`), two joined by a joint (a weld, pin or rod: joined bodies never collide, so
     joints are walked too), and two fixed ones close together (the heat model's own list, `materials.js fixedLinks()`):
     `1 / (contact + ½ R(a) + ½ R(b))`, where a body's resistance `R = area / (conducts x thickness²)`, its length over
@@ -646,8 +649,8 @@ the labs don't reach.
 
 ### Stage 6: the levels (2026-12-19)
 
-A new pack, **Live Wires** (the campaign's 24th, opening at 180 stars, levels 116 to 119; it was the 23rd, opening at
-172 stars, levels 111 to 114, until Heavy Lifting went in before it: `docs/pulleys.md`), one level for each of the
+A new pack, **Live Wires** (the campaign's 24th, opening at 180 stars, levels 116 to 119, and 120 since the cable's level
+below; it was the 23rd, opening at 172 stars, levels 111 to 114, until Heavy Lifting went in before it: `docs/pulleys.md`), one level for each of the
 things electricity does that changes how a level plays. Each has a saved solution (`levels/solutions/<id>.json`),
 and none is solved with no pieces.
 
@@ -667,3 +670,33 @@ and none is solved with no pieces.
 The level AI's solution player and recorder know the Battery, Lamp and Zap (a click each). Its runs wait while a
 thin piece is still warming towards melting through (`electricityRunning`), so a wire heating up isn't taken for
 a level at rest.
+
+### The metal cable (pulleys' stage 6, 2026-12-19)
+
+A pulley rope can be metal, a cable (`customMeta.ropeKind: 'metal'`; the Pulley panel's **Metal cable (conducts)**
+switch, the tool setting `pulleyMetal`). Built in `js/physics/rope-cable.js` and the pass; the full account, with
+the numbers, is "Stage 6 results" in `docs/pulleys.md`.
+
+- **A branch** between the two bodies the cable is tied to, `1 / (contact + R + ½ R(a) + ½ R(b))` with the cable's
+  `R = max(0.05, length / 3) / conducts` (its kind's `conducts`, so a rope's kind decides, not its name). Tied to a
+  battery, it meets the end its tie point lies on, as a contact's point does; tied to the battery's middle, or with a
+  body or a wheel out of the world, it is no branch. Its wheels are not nodes. A cable is always a branch of its own:
+  two cables side by side, or a cable beside a touch or a rod between the same two things, share the current by
+  their resistances, in whatever order they are walked. A cable from a battery's end to another battery's end, or
+  to its own other end, counts as the battery touching something (`sourceTouches`).
+- **Heat:** the cable's own `I² R` warms one number on the rope (`ropeHeat`, declared in `js/matter/state.js` as a
+  joint's state, kept by Rewind's and Retry's `rope` group and by saves), by the bodies' rule over the heat store of
+  a 3 px stroke of its length; it cools to the air as a body of that outline does. Its ends are heated by their own
+  halves only. Past metal's `blowsAt` it melts through at its middle: the blown wire's sparks and snap, the rope's
+  ends falling away glowing, and the joint on the let-go list, so Rewind and Retry bring it back.
+- **Looks:** grey and thinner than a plain rope, with a shine; it glows as it heats (`metalGlow`, the metal bodies'
+  colours) and the live wires' dashes crawl along it while it carries a current.
+- **Lab:** `elec-cable-lamp`, `elec-cable-insulated`, `elec-cable-cut`, `elec-cable-fuse`; `cables()` and
+  `cableState()`. The 24 older scenes matched before the baseline took these in.
+- **Extension Cord** (Live Wires' fifth, level 120, 2 stars, Pulley with metal ropes over the level's own wheel): the
+  Short Circuit wire, thinner (1.4 px), with its rails taken apart: the right one touches a fixed battery's − end
+  (strength 2.5), the left one ends in a post across the level. A cable from the battery's + end over the wheel
+  at the top to the left rail (about 580 px: 0.038 A) melts the wire in about 2.6 s; the cable warms to 0.36 and
+  holds. A 2 px wire warms barely faster than the cable (the rails it lies on take its heat) and took 21 s; one of
+  1.6 px 5.6 s. A cable from + to the right rail shorts the battery and melts the cable instead; one from the − end carries
+  nothing.

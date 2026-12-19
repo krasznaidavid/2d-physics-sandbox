@@ -5,6 +5,8 @@
 //     await el.measure('elec-metal-pile');         // the connectivity prototype on one scene (below)
 //     await el.measureAll();                       // every prototype scene, a row each
 //     await el.takeBaseline(); await el.saveBaseline();   ... after a change:   await el.check();   // []
+//     await el.cables();                           // the cable scenes (docs/pulleys.md, stage 6): current, heat, melting
+//     await el.cableState();                       // a hot cable saved and loaded, Rewound and Retried ({ wrong: [] })
 // Its scenes are built, seeded and stepped by js/dev/firelab.js (build, step, fingerprints), so they repeat to the bit
 // as the fire lab's do, and the Rewind check takes them by name: rw.check(el.names()). Its baseline is its own,
 // dev/lab/elecbaseline.json: the fire lab's check() and scenes() never list these scenes.
@@ -27,7 +29,12 @@ import { makeBattery } from '../toys/battery.js';
 import { makeLamp } from '../toys/lamp.js';
 import { makeMagnet } from '../toys/magnets.js';
 import { state } from '../core/state.js';
-import { zapAt } from '../physics/electricity.js';
+import { cableAmps, lampGlow, zapAt } from '../physics/electricity.js';
+import { makePulley, makeWheel } from '../physics/pulley-joints.js';
+import { fireLaser } from '../tools/laser.js';
+import { deserializeScene, serializeScene } from '../scene/serialize.js';
+import { setGravityState } from '../scene/simulation.js';
+import { resumeFromRewind } from '../toys/rewind.js';
 import * as fire from './firelab.js';
 
 const REPS = 40;
@@ -78,6 +85,32 @@ const TOP = FLOOR - 22; // the top of a battery lying on the floor (it is 22 px 
 function arch(x, t, h, fixed = false) {
     const y = TOP - t / 2 - 0.5;
     return stroke(path([[x + 21, y], [x + 21, y - h], [x - 21, y - h], [x - 21, y]]), t, 'metal', fixed);
+}
+
+// A fixed pulley wheel (physics/pulley-joints.js makeWheel), in the world
+function cableWheel(x, y, r = 16) {
+    const made = makeWheel(x, y, r);
+    worldAdd(made.wheel);
+    return made.wheel;
+}
+
+// A fixed battery at (x, 600) of strength s, a rope of kind (null: plain) from its + end over a fixed wheel to a fixed
+// lamp, and a fixed metal wire (6 px) from the lamp round under it back to the battery's − end
+// The fixed body under world point (x, y): a scene's fixed wire, found by where it runs
+function wireOf(x, y) {
+    return Composite.allBodies(world).find(b => b.isStatic && b.customMeta && b.customMeta.material === 'metal' && b.bounds.min.x <= x && x <= b.bounds.max.x && b.bounds.min.y <= y && y <= b.bounds.max.y);
+}
+
+function cableLamp(x, kind, s) {
+    const bat = battery(x, 600, s);
+    const w = cableWheel(x + 45, 560);
+    const lamp = makeLamp({ x: x + 90, y: 600 }, 0, true);
+    worldAdd(lamp);
+    stroke(path([[x - 24, 606], [x - 24, 640], [x + 90, 640], [x + 90, 613]]), 6, 'metal', true);
+    const c = makePulley({ body: bat, x: x + 22, y: 600 }, [{ body: w, side: 1 }], { body: lamp, x: x + 90, y: 600 });
+    if (kind) c.customMeta.ropeKind = kind;
+    worldAdd(c);
+    return { watch: { lamp }, rope: c };
 }
 
 const SCENES = {
@@ -274,6 +307,75 @@ const SCENES = {
             return { wheel, lamp };
         }
     },
+    // ---- Cables: metal pulley ropes (docs/pulleys.md, stage 6) ----
+    'elec-cable-lamp': {
+        about: 'a cable from a fixed battery\'s + end over a fixed wheel to a fixed lamp, a fixed metal wire from the lamp back to its − end: the lamp lights, the cable warms and holds',
+        build() {
+            return cableLamp(800, 'metal', 1);
+        }
+    },
+    'elec-cable-insulated': {
+        about: 'the same circuit twice, a plain rope (left) and a wooden rope (right) in the cable\'s place: neither carries a current, both lamps stay dark',
+        build() {
+            cableLamp(650, null, 1);
+            cableLamp(950, 'wood', 1);
+        }
+    },
+    'elec-cable-cut': {
+        about: 'the cable and lamp of elec-cable-lamp, the laser across the cable\'s first strand at 2 s: the circuit opens, the lamp goes out, the cable cools',
+        build() {
+            const made = cableLamp(800, 'metal', 1);
+            made.events = [{ at: 2, what: 'the laser across the cable\'s first strand', run: () => fireLaser([[{ x: 805, y: 585 }, { x: 838, y: 585 }]]) }];
+            return made;
+        }
+    },
+    'elec-cable-fuse': {
+        about: 'a metal weight hung by two short cables over two fixed wheels from the two ends of a fixed battery of strength 2: a short through the cables: they carry one current and heat alike, glow, and melt through together, and the weight falls',
+        build() {
+            const bat = battery(800, 250, 2);
+            const left = cableWheel(770, 300);
+            const right = cableWheel(830, 300);
+            const weight = box(800, 380, 40, 40, 'metal');
+            const a = makePulley({ body: bat, x: 778, y: 250 }, [{ body: left, side: -1 }], { body: weight, x: 785, y: 362 });
+            const b = makePulley({ body: bat, x: 822, y: 250 }, [{ body: right, side: 1 }], { body: weight, x: 815, y: 362 });
+            a.customMeta.ropeKind = 'metal';
+            b.customMeta.ropeKind = 'metal';
+            worldAdd([a, b]);
+            return { watch: { weight } };
+        }
+    },
+    'elec-cable-loop': {
+        about: 'a cable from a fixed battery\'s − end over a fixed wheel above it to its own + end, nothing else: a short through the cable from the first tick; it warms to about 0.6 and holds',
+        build() {
+            const bat = battery(800, 600, 1);
+            const w = cableWheel(800, 480);
+            const c = makePulley({ body: bat, x: 778, y: 600 }, [{ body: w, side: 1 }], { body: bat, x: 822, y: 600 });
+            c.customMeta.ropeKind = 'metal';
+            worldAdd(c);
+            return { watch: { bat } };
+        }
+    },
+    'elec-cable-twin': {
+        about: 'elec-cable-lamp with a second cable beside the first, the same way over the same wheel: the two share the current half and half and warm alike',
+        build() {
+            const made = cableLamp(800, 'metal', 1);
+            const c = makePulley({ body: made.rope.bodyA, x: 822, y: 600 }, [{ body: made.rope.via[0], side: 1 }], { body: made.watch.lamp, x: 890, y: 600 });
+            c.customMeta.ropeKind = 'metal';
+            worldAdd(c);
+            return { watch: made.watch };
+        }
+    },
+    'elec-cable-beside': {
+        about: 'elec-cable-lamp with a second cable from the lamp round a small wheel to the fixed return wire it touches: the cable beside the touch carries its share of the current',
+        build() {
+            const made = cableLamp(800, 'metal', 1);
+            const w = cableWheel(915, 625, 8);
+            const c = makePulley({ body: made.watch.lamp, x: 890, y: 606 }, [{ body: w, side: 1 }], { body: wireOf(890, 640), x: 890, y: 640 });
+            c.customMeta.ropeKind = 'metal';
+            worldAdd(c);
+            return { watch: made.watch };
+        }
+    },
     'elec-live-pile': {
         about: '600 small metal pieces falling on a fixed battery: a live heap, the solve at its budget (the worst case)',
         build(rand) {
@@ -324,6 +426,7 @@ function register() {
 }
 
 export function names() {
+    register(); // (so drawlab.pair and the fire lab's harness can build them at once)
     return Object.keys(SCENES);
 }
 
@@ -819,4 +922,125 @@ export async function check(list = null) {
     const all = list || Object.keys(baseline.scenes);
     const now = await fire.fingerprints(all, baseline.seconds);
     return all.filter(n => now[n] !== baseline.scenes[n]);
+}
+
+// ---- Cables (docs/pulleys.md, stage 6) ---------------------------------------------------------------------------
+const cablesNow = () => Composite.allConstraints(world).filter(c => c.customMeta && c.customMeta.jointType === 'pulley' && c.customMeta.ropeKind === 'metal');
+const lampsNow = () => Composite.allBodies(world).filter(b => b.customMeta && b.customMeta.lamp);
+
+// Each cable scene, a row every half second for its first 3 s and then every 2 s to 10 s: each rope's kind, heat and
+// current, each lamp's glow and current
+export async function cables() {
+    register();
+    const out = {};
+    for (const name of names().filter(n => n.startsWith('elec-cable'))) {
+        await fire.build(name);
+        const rows = [];
+        try {
+            for (let t = 0; t < 10;) {
+                const dt = t < 3 ? 0.5 : 2;
+                fire.step(Math.round(dt * 60));
+                t += dt;
+                const ropes = Composite.allConstraints(world).filter(c => c.customMeta && c.customMeta.jointType === 'pulley');
+                rows.push(`${t} s: ${ropes.map(c => `${c.customMeta.ropeKind || 'plain'} heat ${(c.customMeta.ropeHeat || 0).toFixed(3)} ${cableAmps(c).toFixed(4)} A`).join(', ') || 'no rope'}; lamps ${lampsNow().map(l => `${lampGlow(l.customMeta).toFixed(3)} (${(l.customMeta.amps || 0).toFixed(4)} A)`).join(', ') || 'none'}`);
+            }
+        } finally {
+            fire.done();
+        }
+        out[name] = rows;
+    }
+    return out;
+}
+
+// What a save, Rewind and Retry do to a hot cable. elec-cable-fuse: its two cables melt through together at a step;
+//  - saved and loaded hot (at step 20), they have the same heat to the bit and melt at the same step;
+//  - Rewound 0.5 s from after they melted, they are back in the world with their heat as it was at the snapshot's step
+//    (the run not rewound's, to the bit), and melt again on the next materials tick, as that run did (Rewind leaves
+//    state.stepCounter as it was, so the tick may come a step later than in that run);
+//  - Retry after they melted brings them back, cold.
+// elec-cable-lamp saved and loaded: the lamp's current the same once the circuit has run a tick.
+// Returns { wrong: [names of the cases that came out wrong], numbers }.
+export async function cableState() {
+    const { resetMaterialState } = await import('../physics/materials.js');
+    register();
+    const wrong = [];
+    const numbers = {};
+    const check = (name, ok, value) => {
+        numbers[name] = value;
+        if (!ok) wrong.push(name);
+    };
+    const heats = () => cablesNow().map(c => c.customMeta.ropeHeat || 0);
+    const meltStep = (from, most = 600) => {
+        for (let i = 1; i <= most; i++) {
+            fire.step(1);
+            if (cablesNow().length < 2) return from + i;
+        }
+        return null;
+    };
+    // Not saved: when they melt, and their heat after each step until then
+    await fire.build('elec-cable-fuse');
+    let plain = null;
+    const heatAt = [];
+    try {
+        for (let i = 1; i <= 600 && plain === null; i++) {
+            fire.step(1);
+            if (cablesNow().length < 2) plain = i;
+            else heatAt[i] = heats();
+        }
+    } finally {
+        fire.done();
+    }
+    check('melts unsaved', plain !== null, plain);
+    // Saved and loaded at step 20
+    await fire.build('elec-cable-fuse');
+    try {
+        fire.step(20);
+        const before = heats();
+        deserializeScene(JSON.parse(JSON.stringify(serializeScene())));
+        setGravityState(true, true);
+        const after = heats();
+        check('heat kept by a save', before.length === 2 && before.every((v, k) => Object.is(v, after[k])) && before[0] > 0, [before, after]);
+        check('kind kept by a save', cablesNow().length === 2, cablesNow().map(c => c.customMeta.ropeKind));
+        const loaded = meltStep(20);
+        check('loaded: melts at the same step', loaded === plain, loaded);
+        // Retry after they melted
+        resetMaterialState(Composite.allBodies(world));
+        const back = cablesNow();
+        check('Retry: both back, cold', back.length === 2 && back.every(c => !(c.customMeta.ropeHeat > 0)), back.map(c => c.customMeta.ropeHeat));
+    } finally {
+        fire.done();
+    }
+    // Rewind from 30 steps after they melted to 0.5 s back
+    await fire.build('elec-cable-fuse');
+    try {
+        fire.step(plain + 30);
+        const back = Math.round((0.5 * 60) / 2); // (a snapshot every 2 steps, the k-th taken after step 2(k + 1))
+        state.timePaused = true;
+        state.rewindCursor = Math.max(0, state.history.length - 1 - back);
+        const at = 2 * (state.rewindCursor + 1);
+        resumeFromRewind();
+        check('Rewind: both back', cablesNow().length === 2, cablesNow().length);
+        const hot = heats();
+        const was = heatAt[at] || [];
+        check('Rewind: their heat as at the snapshot', hot.length === 2 && hot.every((h, k) => Object.is(h, was[k])), [at, hot, was]);
+        // (the next tick after the snapshot melted them in the run not rewound: here too, within the next two steps)
+        const again = meltStep(at, 2);
+        check('Rewind: melt on the next tick', again !== null && plain - at <= 2, [plain, again]);
+    } finally {
+        fire.done();
+    }
+    // The lamp circuit saved and loaded
+    await fire.build('elec-cable-lamp');
+    try {
+        fire.step(120);
+        const was = lampsNow()[0].customMeta.amps;
+        deserializeScene(JSON.parse(JSON.stringify(serializeScene())));
+        setGravityState(true, true);
+        fire.step(2);
+        const now = lampsNow()[0].customMeta.amps;
+        check('lamp lit the same after a save', Math.abs(now - was) < 1e-9 && now > 0, [was, now]);
+    } finally {
+        fire.done();
+    }
+    return { wrong, numbers };
 }
