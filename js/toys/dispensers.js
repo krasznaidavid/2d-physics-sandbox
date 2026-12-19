@@ -139,7 +139,7 @@ export function streamOf(b) {
 export function applyDispensers(all) {
     let spawned = null;
     let taps = null;
-    const live = countDrops(meta => meta.dispensed && !meta.consumed);
+    let live = countDrops(meta => meta.dispensed && !meta.consumed);
     for (let i = 0; i < all.length; i++) {
         const meta = all[i].customMeta;
         if (!meta || meta.dispensed) continue;

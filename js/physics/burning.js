@@ -21,7 +21,7 @@ import { state } from '../core/state.js';
 import { burstSparks, consumeBodies } from '../toys/common.js';
 import { recordPoseSnapshot, wakeBody } from './body-utils.js';
 import { createStrokeRigidBody } from './factories.js';
-import { createDrop } from './drops/index.js';
+import { bodiesAndDrops, createDrop } from './drops/index.js';
 import { addKick } from './forces.js';
 import {
     BREAK_STYLES, attachRough, breakDebris, breakPattern, cells, centroidOf, clipHalf, fractureBody, longAxis, pieceMeta, piecesOf, polyArea, rng
@@ -835,7 +835,7 @@ export function letGoMark() {
 export function restoreLetGo(mark) {
     const to = Math.min(mark, letGo.length);
     if (to === letGoNow) return;
-    const present = new Set(Composite.allBodies(world));
+    const present = new Set(bodiesAndDrops());
     const joined = new Set(Composite.allConstraints(world));
     const add = [];
     const remove = [];

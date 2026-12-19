@@ -31,6 +31,7 @@ import { thicknessOf } from './heat.js';
 import { MATERIALS, blastHits, detonate, processMaterialEvents } from './materials.js';
 import { emitGas } from './gas.js';
 import { strengthOf } from './solids.js';
+import { bodiesAndDrops, isDrop } from './drops/index.js';
 
 export const BLAST_REACH = 320; // px: how far a block's wave reaches (where it would no longer move a grain of sand)...
 const STEPS = 15; // ...in this many steps (the time scales as the reach does: E^(1/3))
@@ -197,7 +198,7 @@ const CONTACT = 6; // px from the charge's edge: touching it. Nothing shelters i
 
 function stopsOf(b) {
     const meta = b.customMeta;
-    if (meta.isFluid) return STOPS_DROP;
+    if (isDrop(b)) return STOPS_DROP;
     const s = meta.material !== undefined && STOPS[meta.material] !== undefined ? STOPS[meta.material] : b.isStatic ? STOPS_FIXED : STOPS_PLAIN;
     return Math.min(MOST_STOPPED, (s * thicknessOf(b)) / 12);
 }
@@ -563,7 +564,7 @@ export function stepBlasts() {
     let inRays = 0;
     budget = BUDGET;
     const struck = new Set();
-    const all = Composite.allBodies(world);
+    const all = bodiesAndDrops();
     const going = waves;
     const boom = [];
     waves = [];

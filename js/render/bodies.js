@@ -19,10 +19,10 @@ import { drawCrackFlash, drawMaterialBody, drawStrokeEnds, traceRough } from './
 import { drawDispenser, pourGhosts } from './dispensers.js';
 import { beginBodies, drawsNothing, flushBodies, forgetGone, keepBody } from './bodies-gl.js';
 import { drawBattery, drawFan, drawLamp, drawMagnet } from './workshop.js';
-import { allDrops, isDrop } from '../physics/drops/index.js';
+import { allDrops, bodiesAndDrops, isDrop } from '../physics/drops/index.js';
 
 export function drawPhysicsBodies() {
-    const bodies = Composite.allBodies(world);
+    const bodies = bodiesAndDrops();
 
     // Update & draw motion trails for fast-moving objects
     if (state.gravityEnabled && !lowGraphics()) {

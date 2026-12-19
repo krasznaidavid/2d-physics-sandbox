@@ -17,6 +17,7 @@ import { FLAME_LOOKS } from '../matter/tables.js';
 import { WORLD } from '../core/view.js';
 import { BURNING, GONE, burnsInCells, eachCellState } from '../physics/grid.js';
 import { burningBodies, burningDrops } from '../physics/materials.js';
+import { bodiesAndDrops } from '../physics/drops/index.js';
 
 // How each material burns in the picture: flame (how tall), ember (how much it glows inside), soot (darker,
 // redder flames) and sparks
@@ -777,7 +778,7 @@ let inWorldAt = -1;
 function worldSet() {
     const v = worldVersion();
     if (v !== inWorldAt) {
-        inWorld = new Set(Composite.allBodies(world));
+        inWorld = new Set(bodiesAndDrops());
         inWorldAt = v;
     }
     return inWorld;

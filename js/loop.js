@@ -45,6 +45,7 @@ import { REWIND_EVERY_STEPS, recordRewindSnapshot, stepRewindPlayback, updateRew
 import { applyGravityWells, swallowIntoWells } from './toys/wells.js';
 import { drawLoupe, loupeActive } from './ui/loupe.js';
 import { sceneStatus } from './render/scene-gl.js';
+import { bodiesAndDrops } from './physics/drops/index.js';
 
 // Refresh-rate independent fixed-timestep simulation loop
 const FIXED_DT = 1000 / 60;
@@ -65,7 +66,7 @@ let lastBodyCount = -1;
 
 // One simulation step plus everything the new toys do around it
 export function physicsStep() {
-    const all = Composite.allBodies(world);
+    const all = bodiesAndDrops();
     steerGrabbed();
     holesBeforeStep(all);
     applyGravityWells(all);
@@ -79,7 +80,7 @@ export function physicsStep() {
     stepBlasts();
     Engine.update(engine, FIXED_DT);
     if (state.portals.length > 0 || state.attractors.length > 0) {
-        const bodies = Composite.allBodies(world);
+        const bodies = bodiesAndDrops();
         const constrained = collectConstrainedBodies();
         if (state.portals.length > 0) stepPortals(bodies, constrained);
         if (state.attractors.length > 0) {
@@ -118,7 +119,7 @@ export function renderLoop(now) {
     fpsFrame(now);
     resolutionFrame(rawDelta, lastScriptMs, frameStart);
 
-    const allBodiesNow = Composite.allBodies(world);
+    const allBodiesNow = bodiesAndDrops();
 
     let steps = 0;
     let physicsMs = 0;

@@ -16,7 +16,7 @@
 import { playBurst, playFxNote } from '../audio/audio.js';
 import { noteSteam } from '../audio/fire-sound.js';
 import { Bodies, Body, Composite, REALISTIC_DENSITY, engine, world, worldAdd } from '../core/engine.js';
-import { addDrops, createDrop } from './drops/index.js';
+import { addDrops, bodiesAndDrops, createDrop, isDrop } from './drops/index.js';
 import { state } from '../core/state.js';
 import { FLAG, has, kindOf, tableOf } from '../matter/registry.js';
 import { TOUCH_RULES } from '../matter/pairs.js';
@@ -961,7 +961,7 @@ export function materialImpact(a, b, speed, at, impact = null) {
             // It takes all of the blow if it was lying still going in (on a pile, under what fell on it): by the
             // time the hit is reported the blow has pushed it
             const need = charBlow(self, at);
-            if (need > 0 && !(other.customMeta && other.customMeta.isFluid)) {
+            if (need > 0 && !isDrop(other)) {
                 const was = impact ? (self === a ? impact.speedA : impact.speedB) : Math.hypot(self.velocity.x, self.velocity.y);
                 const blow = !self.isStatic && !other.isStatic && was <= RESTING ? 0.5 * other.mass * speed * speed : energy;
                 if (blow > need) state.pendingShatter.set(self, at);
@@ -1475,7 +1475,7 @@ function cover(b, slot, other, length) {
     if (along > across) {
         roofAt[slot] += length;
         if (burning.has(other) && materialOf(other) && materialOf(other).seals) fireOnAt[slot] += length;
-        if (!other.isStatic && !(other.customMeta && other.customMeta.isFluid)) {
+        if (!other.isStatic && !isDrop(other)) {
             loadAt[slot] += other.mass;
             if (other.mass > loadTopAt[slot]) {
                 loadTopAt[slot] = other.mass;
@@ -1851,7 +1851,7 @@ function airOf(b, slot) {
 export function stepMaterials() {
     // Nothing reacts while the world is paused for drawing (gravity off): a level waits for Go
     if (state.stepCounter % TICK !== 0 || !state.gravityEnabled) return;
-    const all = Composite.allBodies(world);
+    const all = bodiesAndDrops();
     tickBodies = all;
     newCrust.length = 0;
     upNow = upward();
@@ -1894,7 +1894,7 @@ export function stepMaterials() {
             if (!alive(b) || !mat) {
                 // (made this tick: in the world, but not in this tick's list yet. Not an erased one: it is out of the
                 // world, and goes out of the list, or its fire would be drawn where it was for ever)
-                if (!inTick(b) && !(meta && meta.consumed) && Composite.allBodies(world).includes(b)) return;
+                if (!inTick(b) && !(meta && meta.consumed) && bodiesAndDrops().includes(b)) return;
                 burning.delete(b);
                 return;
             }
@@ -2074,7 +2074,7 @@ export function materialSnapshot() {
     const lavaGroup = rewindGroup('lava');
     const ashGroup = rewindGroup('ash');
     const row = group.size + 2; // (+ burning, shrunk)
-    const all = Composite.allBodies(world);
+    const all = bodiesAndDrops();
     let n = 0;
     let drops = 0;
     for (let i = 0; i < all.length; i++) {
@@ -2137,7 +2137,7 @@ export function restoreMaterialSnapshot(snap) {
     burning.clear();
     fuses.clear();
     melting.clear();
-    const all = Composite.allBodies(world);
+    const all = bodiesAndDrops();
     const inWorld = new Set(all);
     // Lava is as far cooled as it was then: a drop that has hardened since is molten again
     for (let i = 0; i < all.length; i++) {
@@ -2187,7 +2187,7 @@ export function restoreMaterialSnapshot(snap) {
     for (let i = 0; i < all.length; i++) if (all[i].customMeta) all[i].customMeta.hottest = all[i].customMeta.heat || 0;
     restoreGridSnapshot(snap.grids);
     if (snap.glass) restoreGlassSnapshot(snap.glass, all);
-    if (fuel) fuel.restore(snap.fuel, Composite.allBodies(world));
+    if (fuel) fuel.restore(snap.fuel, bodiesAndDrops());
 }
 
 // Everything cold again and nothing burning (a level's Retry, a cleared canvas)

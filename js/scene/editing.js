@@ -18,6 +18,7 @@ import { rejoinGrid } from '../physics/grid.js';
 import {
     redoEdits, redoHoleEdit, redoMirror, redoPose, redoScale, undoEdits, undoHoleEdit, undoMirror, undoPose, undoScale
 } from '../tools/select.js';
+import { bodiesAndDrops } from '../physics/drops/index.js';
 
 // Returns the joints that went with the removed bodies
 function removeEntities(bodiesToRemove = [], constraintsToRemove = [], jellyGroupToRemove = null, thrusterToRemove = null) {
@@ -132,7 +133,7 @@ export function redoLastAction() {
         bodies.forEach(recordPoseSnapshot);
     }
     // Joints come back only if both of their ends are there
-    const present = new Set(Composite.allBodies(world));
+    const present = new Set(bodiesAndDrops());
     const joints = [...new Set([...(entry.constraints || []), ...rec.orphans])]
         .filter(c => (!c.bodyA || present.has(c.bodyA)) && (!c.bodyB || present.has(c.bodyB)));
     if (joints.length > 0) worldAdd(joints);
@@ -222,7 +223,7 @@ function restoreDeleted(deleted) {
         rejoinGrid(b); // (its cells, and its fire, as they were when it went)
         rejoinFire(b);
     });
-    const present = new Set(Composite.allBodies(world));
+    const present = new Set(bodiesAndDrops());
     const joints = deleted.constraints.filter(c => (!c.bodyA || present.has(c.bodyA)) && (!c.bodyB || present.has(c.bodyB)));
     if (joints.length > 0) worldAdd(joints);
     deleted.jellyGroups.forEach(g => { if (!state.jellyGroups.includes(g)) state.jellyGroups.push(g); });

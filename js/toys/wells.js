@@ -18,6 +18,7 @@ import { addWell, makeWell, noteMeal, traitFields } from './holes/core.js';
 import { FIXED_FAR_GAP, fixedBiteWait, noteFixedSwap } from './holes/ground.js';
 import { discOf, horizonOf, powerOf, reachOf, spinOf } from './holes/size.js';
 import { showToast } from '../ui/toast.js';
+import { isDrop } from '../physics/drops/index.js';
 
 // ---- Black holes & white holes --------------------------------------
 // The hole the tool makes now: the panel's settings (a level fixes them), the other kind with invert.
@@ -1068,7 +1069,7 @@ export function swallowIntoWells(bodies) {
     if (bites) {
         const closest = new Map();
         bites.forEach(bite => {
-            if (bite.body.customMeta && bite.body.customMeta.isFluid) {
+            if (isDrop(bite.body)) {
                 eaten.push(bite);
                 return;
             }
@@ -1113,7 +1114,7 @@ export function swallowIntoWells(bodies) {
             }
             const meta = body.customMeta || {};
             // Its dust spirals into the core, so it is seen to go there
-            if (!meta.isFluid) breakDebris(meta.material || 'plain', body.position, meta.color || '#a78bfa', well, 0.3);
+            if (!isDrop(body)) breakDebris(meta.material || 'plain', body.position, meta.color || '#a78bfa', well, 0.3);
             eaten.push({ body, well });
             well.hungry = 1;
         });

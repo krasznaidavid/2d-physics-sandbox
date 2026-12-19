@@ -6,6 +6,7 @@ import { getUserBodyAtPoint, linkCollisionGroups, pointInBody, worldToLocal } fr
 import { fixHoleToBody, holeAt } from '../toys/holes/motion.js';
 import { getNextColor } from '../ui/colors.js';
 import { showToast } from '../ui/toast.js';
+import { bodiesAndDrops } from '../physics/drops/index.js';
 
 const MIN_JOINT_LENGTH = 10; // px: a shorter drag makes nothing
 
@@ -40,7 +41,7 @@ export function finalizeJointCreation(start, endPt) {
 
     // Pin / Axle Motor mode (single click or short drag on overlapping shapes or world anchor)
     if (jType === 'pin') {
-        const allBodies = Composite.allBodies(world).filter(b => !(b.customMeta && b.customMeta.isArenaBound));
+        const allBodies = bodiesAndDrops().filter(b => !(b.customMeta && b.customMeta.isArenaBound));
         const hits = [];
         for (let i = allBodies.length - 1; i >= 0; i--) {
             const b = allBodies[i];

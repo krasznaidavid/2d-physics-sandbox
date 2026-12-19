@@ -5,6 +5,7 @@ import { Composite, world } from '../core/engine.js';
 import { state } from '../core/state.js';
 import { mirrorPath } from '../input/pointer.js';
 import { beams, glowing } from '../tools/laser.js';
+import { bodiesAndDrops } from '../physics/drops/index.js';
 
 const BEAM_FADE = 0.09; // a beam's flash, per frame
 const EDGE_FADE = 0.012; // an edge's glow, per frame (about a second and a half)
@@ -82,7 +83,7 @@ function edgeColor(life) {
 }
 
 function drawEdges() {
-    const present = new Set(Composite.allBodies(world));
+    const present = new Set(bodiesAndDrops());
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';

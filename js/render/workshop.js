@@ -12,6 +12,7 @@ import { MAGNET_H, MAGNET_W } from '../toys/magnets.js';
 import { BATTERY_H, BATTERY_W } from '../toys/battery.js';
 import { FULL_AMPS, boltFade, facingPoints, lampGlow, liveArcs, liveBodies, liveBolts, poweredShare } from '../physics/electricity.js';
 import { LAMP_D } from '../toys/lamp.js';
+import { isDrop } from '../physics/drops/index.js';
 
 const TAU = Math.PI * 2;
 
@@ -294,7 +295,7 @@ function drawCurrents(t) {
     for (const b of liveBodies()) {
         const m = b.customMeta;
         if (!m || m.consumed || m.battery || m.lamp || !(m.amps > LIVE)) continue;
-        if (m.isFluid) {
+        if (isDrop(b)) {
             if (liveDrops.length < MOST_DROPS) liveDrops.push(b);
             continue;
         }

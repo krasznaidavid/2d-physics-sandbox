@@ -20,10 +20,9 @@ import {
 import { FLAG, has } from '../matter/registry.js';
 import { BUDGETS } from '../matter/products.js';
 import { WORLD } from '../core/view.js';
-import { createDrop } from './drops/index.js';
+import { bodiesAndDrops, countDrops, createDrop } from './drops/index.js';
 import { DT, upward } from './heat.js';
 import { physicsRandom } from './random.js';
-import { countDrops } from './drops/index.js';
 
 export const CELL = 12; // px
 export const GW = Math.ceil(WORLD.w / CELL);
@@ -227,7 +226,7 @@ export function stepGas() {
 function lay(x0, y0, x1, y1, up) {
     for (let y = y0; y <= y1; y++) flags.fill(0, y * GW + x0, y * GW + x1 + 1);
     const px0 = x0 * CELL, px1 = (x1 + 1) * CELL, py0 = y0 * CELL, py1 = (y1 + 1) * CELL;
-    const all = Composite.allBodies(world);
+    const all = bodiesAndDrops();
     dripsNow = countDrops(meta => meta.dewDrop);
     for (let n = 0; n < all.length; n++) {
         const b = all[n];

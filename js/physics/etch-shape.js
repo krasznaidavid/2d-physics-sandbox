@@ -42,6 +42,7 @@ import { Axes } from './model/axes.js';
 import { Body as ModelBody } from './model/body.js';
 import { Bounds } from './model/bounds.js';
 import { Vertices } from './model/vertices.js';
+import { bodiesAndDrops } from './drops/index.js';
 
 const BIN = 8; // px: a face is worn stretch by stretch, each this long
 const GRAIN = 0.35; // metal isn't the same all through: a stretch wears up to this share faster or slower than the
@@ -950,7 +951,7 @@ export function baseArea(b) {
 // (for the lab: the convex pieces and outline of b's shape now, in its frame)
 export function etchShapeOf(b) {
     const st = b.customMeta && b.customMeta.etchShape;
-    return { parts: partsOf(b).map(p => p.vertices.map(v => toLocal(b, v))), outline: b.customMeta.rough, st, inWorld: Composite.allBodies(world).includes(b) };
+    return { parts: partsOf(b).map(p => p.vertices.map(v => toLocal(b, v))), outline: b.customMeta.rough, st, inWorld: bodiesAndDrops().includes(b) };
 }
 
 // (for the lab: the steps a shape is built by)

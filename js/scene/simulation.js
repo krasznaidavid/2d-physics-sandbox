@@ -7,6 +7,7 @@ import { resetWells } from '../toys/holes/core.js';
 import { clearRewindHistory, resumeFromRewind } from '../toys/rewind.js';
 import { setIcon } from '../ui/icons.js';
 import { showToast } from '../ui/toast.js';
+import { bodiesAndDrops } from '../physics/drops/index.js';
 
 // quiet: no toast (the menu's demo scene)
 export function setGravityState(enabled, quiet = false) {
@@ -22,7 +23,7 @@ export function setGravityState(enabled, quiet = false) {
     setIcon('levelGoIcon', enabled ? 'square' : 'play', 'w-4 h-4 fill-current');
 
     wakeAllBodies();
-    const allBodies = Composite.allBodies(world);
+    const allBodies = bodiesAndDrops();
     allBodies.forEach(b => {
         if (b.isStatic) return;
         b.frictionAir = enabled ? ((b.customMeta && b.customMeta.airFriction) || REALISTIC_AIR_FRICTION) : 0.14;
@@ -92,7 +93,7 @@ export function triggerPulseImpulse() {
         setGravityState(true);
     }
     wakeAllBodies();
-    const bodies = Composite.allBodies(world).filter(b => !b.isStatic);
+    const bodies = bodiesAndDrops().filter(b => !b.isStatic);
     bodies.forEach(b => {
         const vx = (Math.random() - 0.5) * 9;
         const vy = -(4.5 + Math.random() * 6.5);
@@ -105,7 +106,7 @@ export function triggerPulseImpulse() {
 export function resetAllPoses() {
     setGravityState(false);
     state.trails.clear();
-    const bodies = Composite.allBodies(world);
+    const bodies = bodiesAndDrops();
     bodies.forEach(b => {
         if (b.isStatic) return;
         const snap = state.initialSnapshots.get(b.id);

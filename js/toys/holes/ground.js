@@ -14,6 +14,7 @@ import { lowGraphics } from '../../core/settings.js';
 import { state } from '../../core/state.js';
 import { surfaceFill } from '../../terrain/surfaces.js';
 import { detachConstraints } from '../common.js';
+import { bodiesAndDrops } from '../../physics/drops/index.js';
 
 // ---- The pace ----------------------------------------------------------------------------------------
 // Loose things are bitten 20 times a second as they are pulled into the core. Fixed ones go slower:
@@ -60,7 +61,7 @@ function putIn(bodies, joints) {
     worldAdd(bodies);
     // Their joints too, where the other end is there: the ones they had at the swap, and any they lost
     // when they were last taken out
-    const present = new Set(Composite.allBodies(world));
+    const present = new Set(bodiesAndDrops());
     const joined = new Set(Composite.allConstraints(world));
     const back = [];
     const add = c => {
@@ -83,7 +84,7 @@ function takeOut(bodies) {
 // Takes a swap back: the leftovers go, what was eaten is whole again. Only what is still as the swap left
 // it is touched: a leftover the player erased since stays erased.
 function undo(swap) {
-    const inWorld = new Set(Composite.allBodies(world));
+    const inWorld = new Set(bodiesAndDrops());
     swap.hidden = swap.left.filter(b => inWorld.has(b));
     takeOut(swap.hidden);
     swap.back = swap.out.filter(b => !inWorld.has(b) && b.customMeta.consumed);
@@ -91,7 +92,7 @@ function undo(swap) {
 }
 
 function redo(swap) {
-    const inWorld = new Set(Composite.allBodies(world));
+    const inWorld = new Set(bodiesAndDrops());
     takeOut((swap.back || []).filter(b => inWorld.has(b)));
     putIn((swap.hidden || []).filter(b => !inWorld.has(b)), swap.moved);
 }

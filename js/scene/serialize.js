@@ -8,7 +8,7 @@ import { recordPoseSnapshot } from '../physics/body-utils.js';
 import { createPrimitiveShape, createStrokeRigidBody } from '../physics/factories.js';
 import { Vertices } from '../physics/model/vertices.js';
 import { FLUID_TYPES } from '../physics/fluids.js';
-import { createDrop } from '../physics/drops/index.js';
+import { bodiesAndDrops, createDrop } from '../physics/drops/index.js';
 import { FLAG, has } from '../matter/registry.js';
 import { MATERIALS, applyMaterial } from '../physics/materials.js';
 import { AFTER_MATERIAL_ON_LOAD, CARRIED_ON_LOAD, changing as changingOf, NEVER_SAVED, RUNTIME_KEYS, SAVED_AS } from '../matter/state.js';
@@ -31,7 +31,7 @@ export function setEditorSaver(fn) {
 
 export function serializeScene() {
     // Glass shards are left out: they have no shape a save can rebuild
-    const bodies = Composite.allBodies(world).filter(b => !(b.customMeta && (b.customMeta.isArenaBound || b.customMeta.shard)));
+    const bodies = bodiesAndDrops().filter(b => !(b.customMeta && (b.customMeta.isArenaBound || b.customMeta.shard)));
     const bodyIndexMap = new Map();
     bodies.forEach((b, idx) => bodyIndexMap.set(b.id, idx));
 
