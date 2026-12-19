@@ -16,8 +16,11 @@ that liquids behave like liquids, cost less, and can be many more.
   `check()`. The user looked and chose **LiquidFun's own settings** over stage 1's firmer trial ones, accepting that
   deep water squeezes and splashes are lively (see "Stage 1 results").
 - **Stage 2 done:** the drop store `js/physics/drops/`, on bodies, with every check unchanged (see "Stage 2
-  results"). Stage 3 is next.
-- **Nothing in the game uses it.**
+  results").
+- **Stage 3 built, on the branch `particle-water`:** water as particles in the game behind `?liquid=particles`
+  (see "Stage 3 results"). Without the flag nothing changes. The user has played the three levels whose saved
+  solutions fail with it and found them all solvable. What is left is the user's call: make particles the
+  default, and accept the named changes.
 
 ## Why, and what the prototype showed
 
@@ -510,6 +513,55 @@ Done on the branch `drop-store`, with no change in behaviour: every check below 
   the Liquids benchmark on the PC and the phone.
 - **Done when** the user has played the water levels with `?liquid=particles` and says to make it the default.
 
+#### Stage 3 results (2026-12-19)
+
+Built on the branch `particle-water` (from `drop-store`), behind `?liquid=particles`. Without the flag the game is
+as before: every check below gives `[]` after each part.
+
+**What water does as particles:**
+- **The solver runs in the game** (`js/physics/drops/particles.js`), right after Box2D's step. Every body that isn't
+  a sensor is a shape to it, and every moving body is pushed by the water and pushes it back. Gravity can point any
+  way.
+- **A drop is a handle** shaped like a body (position, velocity, mass, meta), so the store, the rules and the
+  renderer see it as before. `worldAdd`, `worldRemove`, `worldClear` and the body writes (`setPosition`,
+  `setVelocity`, `translate`) reach the solver.
+- **Touches:** `eachContact`, `touchingAny` and the contact points include a drop against a body (within 8.5 px of
+  its centre: water at rest stays about 7 px off what it lies on). Drop pairs carry current (`eachDropPair`).
+- **Hits:** a drop coming within 10 px of a body, moving in, after 4 steps out of the solver's reach of it, goes to
+  the impact functions as a Box2D hit does, with the speed it came in at. Notes, note blocks, sparks and glass
+  breaking hear it. Water lying still makes no hits.
+- **Crowded pours:** a drop put down closer than 6 px to another waits where it was put (drawn, in the world) and
+  joins the liquid when it has room. A drop put down inside a body is moved out to its nearest edge first.
+- **Air and time:** a drop loses water's `frictionAir` to the air each step, as body drops do, and near a time hole
+  it lives through only its part of each step.
+- **Blasts** push a particle drop as wide as its diameter.
+- **No change needed:** saves and loads (every drop back where it was), Rewind (drops taken back, eaten ones
+  revived), holes eating water, portals, dousing fires.
+
+**Checks with the flag:**
+- Lab fingerprints (`node dev/liquidlab-node.mjs fingerprints`) unchanged by every solver change: the new settings
+  are off in the lab.
+- No script errors in any lab. The labs differ only where there is water: holelab's pool scenes, eleclab's
+  `elec-pool` and `elec-water`, 14 firelab scenes.
+- **Levels:** Wet Wire's solution solves. Raft, Rising Tide and Round and Round's saved solutions fail (the raft
+  floats a little differently and the ball rolls off). The user played all three with particles: "all is solvable".
+  Their solutions are to be re-recorded if particles become the default.
+- **Splashes** (100 drops falling 500 px onto the floor): body drops 10 hits at up to 8.4 px/step, particles 70 to
+  150 (the column spreads over the floor) at up to 8.3. A settled pool: no hits either way.
+- **Speed** (PC): 2,500 drops cost 0.94 ms a step, 0.72 of it the solver.
+
+**Named changes, for the user:**
+1. **Water levels itself and carries pressure:** a raft floats a little differently; three saved solutions fail,
+   the levels stay solvable.
+2. **Water is never faster than 23.2 px a step** (a drop width a sub-step, LiquidFun's guard against drops passing
+   through things). A bomb throws water at about half the speed it threw body drops.
+3. **A single drop can't be grabbed or carry a thruster** (as the plan says).
+4. **Drops rest closer together** (7.8 px apart, centre to centre) and keep about 7 px off what they lie on.
+5. **A pour onto a full spot waits** and runs off instead of pushing the water there aside.
+
+**Not checked one by one yet:** boiling to steam, condensing, sour water, melting ice and fans with particles. They
+go through the store's loops and the touches, as the checked rules do, but no scene compares them yet.
+
 ### Stage 4: acid, oil, lava, tar, molten glass. Large, one kind at a time.
 
 In this order, each a named change with stage 3's checks:
@@ -580,6 +632,7 @@ Sand, ash, slag, gunpowder and cinders. LiquidFun's powder does not pile, and th
 6. **Rewind** with many drops: fewer snapshots, or a lower cap on drops?
 7. ~~Stage 1's gate~~ Passed 2026-12-19: the user liked the page and chose LiquidFun's own settings over the firm
    ones, deep-water squeeze and lively spray included (see "Stage 1 results").
+8. **Stage 3:** make particle water the default? With it come the named changes under "Stage 3 results".
 
 ## Not in this plan
 
